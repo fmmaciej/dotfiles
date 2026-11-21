@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import test from "node:test"
 
-const root = new URL("../../", import.meta.url)
+const root = new URL("../../packages/", import.meta.url)
 const config = JSON.parse(readFileSync(new URL("opencode/.config/opencode/cli.json", root), "utf8"))
 const plugin = new URL("opencode/.config/opencode/plugins/personal-ui/", root)
 

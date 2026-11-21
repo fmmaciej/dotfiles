@@ -1,0 +1,12 @@
+common
+bash
+flyline
+vim
+tmux
+tmux-wsl
+starship
+atuin
+atuin-wsl
+yazi
+yazi-wsl
+opencode

@@ -1,0 +1,10 @@
+[opener]
+edit = [{ run = 'vim %s', for = "windows", block = true, desc = "Vim" }]
+open = [{ run = 'start "" %s1', for = "windows", orphan = true, desc = "Open in Windows" }]
+
+[open]
+prepend_rules = [
+  { mime = "image/*", use = "open" },
+  { mime = "video/*", use = "open" },
+  { mime = "audio/*", use = "open" },
+]

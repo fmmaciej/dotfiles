@@ -1,7 +1,7 @@
 # Mocked module installation and interactive setup; no Gallery, profiles or history.
 $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $Repository 'scripts/windows/tools.ps1')
+. (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -78,8 +78,8 @@ $script:GalleryFails = $false
 $script:AvailableModules.CompletionPredictor = $true
 $GalleryCallCount = $script:GalleryCalls.Count
 
-$ReadLine = Join-Path $Repository 'powershell/.config/powershell/15-readline.ps1'
-$Skim = Join-Path $Repository 'powershell/.config/powershell/20-skim.ps1'
+$ReadLine = Join-Path $Repository 'packages/powershell/.config/powershell/15-readline.ps1'
+$Skim = Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps1'
 . $ReadLine
 . $Skim
 Assert-True ($script:Imports -contains 'PSReadLine' -and $script:Imports -contains 'CompletionPredictor') 'Both modules must load'

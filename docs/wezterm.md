@@ -28,14 +28,15 @@ See [psmux](psmux.md) for sessions, panes and copy-mode keys.
 Ctrl+A and the pane/window bindings belong to psmux. Shift+PageUp/PageDown are
 passed through for psmux copy mode instead of scrolling the outer terminal.
 
-## Shared palette
+## Shared colors
 
-`.config/wezterm/colors/vscode_dark_modern.lua` owns the palette and exports
-`THEME_*` environment variables. The psmux theme reads them through native
-PowerShell, without Bash. Fallback values allow psmux to run outside WezTerm.
+WezTerm, GNU tmux and psmux share [colors from the `common` package](packages.md#shared-terminal-colors).
+WezTerm reads the generated `colors.lua` and still exports `THEME_*` for other
+terminal tools. The two multiplexers no longer use those environment variables;
+they read their own generated files directly.
 
-Changing the palette file does not rewrite an existing psmux server's environment.
-A newly started server picks up the new palette; do not kill sessions with active
-work just to refresh colors. Starship and Yazi are not generated from this palette.
+After installing the updated color files, reload WezTerm and the multiplexer
+configuration to pick up the changes: press `Ctrl+A`, then `r`, in tmux or psmux.
+You do not need to kill existing sessions.
 
 [WezTerm fonts](https://wezterm.org/config/fonts.html)

@@ -3,7 +3,7 @@ import test from "node:test"
 import {
   cleanTitle, closeTab, contextBar, contextUsage, cycleTab,
   openTab, sessionState, statusLabelWidth, statusLayout, statusSegmentWidth, tabBindings, tabIcon, tabSpinnerFrames, tabTitle, tokenTotal, visibleTabs,
-} from "../../opencode/.config/opencode/plugins/personal-ui/state.mjs"
+} from "../../packages/opencode/.config/opencode/plugins/personal-ui/state.mjs"
 
 const tokens = { input: 100, output: 20, reasoning: 10, cache: { read: 60, write: 10 } }
 const assistant = (id = "a", extra = {}) => ({ id, type: "assistant", tokens, model: { id: "m", providerID: "p" }, ...extra })

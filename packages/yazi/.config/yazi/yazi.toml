@@ -1,0 +1,6 @@
+# Shared manager preferences. Platform overlays supply openers and rules.
+[mgr]
+show_hidden = true
+sort_by = "natural"
+sort_dir_first = true
+sort_sensitive = false

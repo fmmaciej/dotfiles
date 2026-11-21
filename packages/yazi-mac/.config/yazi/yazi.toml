@@ -1,0 +1,13 @@
+# Yazi 26.9+: preserve the existing Mac applications and opening rules.
+[opener]
+open = [{ run = 'open %s1', for = "macos", orphan = true }]
+preview-vid = [{ run = 'open -a VLC %s1', for = "macos", orphan = true }]
+preview-pic = [{ run = 'open -a Preview %s1', for = "macos", orphan = true }]
+
+[[open.rules]]
+mime = "image/*"
+use = "preview-pic"
+
+[[open.rules]]
+mime = "video/*"
+use = "preview-vid"

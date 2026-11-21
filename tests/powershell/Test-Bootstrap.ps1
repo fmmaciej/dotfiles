@@ -2,8 +2,8 @@
 # load the user's profile, or deploy to the real HOME. Not a health checker.
 $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $Repository 'scripts/windows/tools.ps1')
-. (Join-Path $Repository 'scripts/windows/dotfiles.ps1')
+. (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
+. (Join-Path $Repository 'scripts/dotfiles/windows/dotfiles.ps1')
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -96,11 +96,12 @@ try {
 
     $Checkout = Join-Path $Fixture 'checkout with spaces'
     New-Item -ItemType Directory -Path (Join-Path $Checkout '.git') -Force | Out-Null
-    foreach ($Relative in @('bootstrap.ps1', 'scripts/windows/tools.ps1', 'scripts/windows/dotfiles.ps1', 'tmux/.tmux.conf')) {
+    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1', 'packages/psmux/.tmux.conf')) {
         $File = Join-Path $Checkout $Relative
         New-Item -ItemType Directory -Path (Split-Path -Parent $File) -Force | Out-Null
         Set-Content -LiteralPath $File -Value '# synthetic'
     }
+    Copy-Item -LiteralPath (Join-Path $Repository 'scripts/dotfiles/windows/deploy.ps1') -Destination (Join-Path $Checkout 'scripts/dotfiles/windows/deploy.ps1')
     $script:FakeTop = $Checkout
     $script:FakeOrigin = 'https://github.com/fmmaciej/dotfiles.git'
     $script:FakeHead = 'a' * 40
@@ -170,13 +171,15 @@ try {
         if ($script:WindowsProfileExit -ne 0) { return }
         return (Join-Path $HOME 'OneDrive - fixture/Documents/WindowsPowerShell/profile.ps1')
     }
+    function nu { $global:LASTEXITCODE = 0; return (Join-Path $HOME 'Nu Data/vendor/autoload') }
+    function atuin { $global:LASTEXITCODE = 0; return '# synthetic Nu init' }
     Install-DotfilesLinks -Repository $Checkout -MsysRoot 'synthetic'
     Assert-True ($script:DeployArguments[0] -eq $Checkout -and $script:DeployArguments[1] -eq $HOME) 'Stow paths were changed/split'
     Assert-True ($script:DeployArguments[2] -eq (Split-Path -Parent $PROFILE.CurrentUserAllHosts)) 'PowerShell 7 must use its actual PROFILE directory'
     Assert-True ($script:DeployArguments[3] -eq (Join-Path $HOME 'OneDrive - fixture/Documents/WindowsPowerShell')) 'Windows PowerShell must use its own PROFILE directory, preserving spaces'
-    Assert-True ($script:DeployCommand.IndexOf('--simulate') -lt $script:DeployCommand.LastIndexOf('stow --dir')) 'Dry-run must precede apply'
+    Assert-True ($script:DeployArguments[-2] -eq 'install' -and $script:DeployArguments[-1] -eq '--apply') 'Bootstrap must explicitly request install/apply'
     Assert-True ($script:DeployCommand -match 'set -e' -and $script:DeployCommand -notmatch '--adopt|--override') 'Conflicts must stop deployment'
-    Assert-True ($script:DeployCommand -match 'packages=\(atuin common opencode ') 'Stow must deploy Atuin and OpenCode with the other packages'
+    Assert-True ($script:DeployCommand -match 'scripts/dotfiles.sh' -and $script:DeployCommand -match '--profile windows') 'Use the shared profile frontend, not a second package list'
     $script:DeployCommand = $null
     $script:WindowsProfileExit = 1
     $Rejected = $false
@@ -206,8 +209,8 @@ try {
     Set-Content -LiteralPath (Join-Path $ModuleDirectory '10-first.ps1') -Value '$global:DotfilesTestLoaded += "10"'
     Set-Content -LiteralPath (Join-Path $ModuleDirectory 'unmanaged.ps1') -Value 'throw "Unnumbered local file must not run"'
     $global:DotfilesTestLoaded = @()
-    . (Join-Path $Repository 'powershell/.config/powershell/profile.ps1')
-    . (Join-Path $Repository 'powershell/.config/powershell/profile.ps1')
+    . (Join-Path $Repository 'packages/powershell/.config/powershell/profile.ps1')
+    . (Join-Path $Repository 'packages/powershell/.config/powershell/profile.ps1')
     Assert-True (($global:DotfilesTestLoaded -join ',') -eq '10,20') 'Loader must use numbered order exactly once'
 
     $global:DotfilesTestYaziDirectory = Join-Path $Fixture 'chosen directory with spaces'
@@ -216,7 +219,7 @@ try {
         $Position = [array]::IndexOf($args, '--cwd-file')
         [IO.File]::WriteAllText($args[$Position + 1], $global:DotfilesTestYaziDirectory + "`n")
     }
-    . (Join-Path $Repository 'powershell/.config/powershell/40-aliases.ps1')
+    . (Join-Path $Repository 'packages/powershell/.config/powershell/40-aliases.ps1')
     y 'synthetic input with spaces'
     Assert-True ((Get-Location).Path -eq $global:DotfilesTestYaziDirectory) 'y did not keep the chosen directory'
     Set-Location -LiteralPath $OriginalLocation.Path
@@ -228,11 +231,22 @@ try {
         $global:LASTEXITCODE = 0
     }
     $env:PSMUX_TARGET_SESSION = 'theme-fixture'
-    $env:THEME_BG = '#123456'
-    $env:THEME_ACCENT = 'invalid - must not become a command/style'
-    & (Join-Path $Repository 'tmux/.tmux/themes/vscode-dark-modern/colors.ps1')
-    Assert-True ($global:DotfilesTestThemeOptions['status-style'] -like '*bg=#123456') 'Theme ignored the exported WezTerm palette'
-    Assert-True ($global:DotfilesTestThemeOptions['pane-active-border-style'] -eq 'fg=#007acc') 'Invalid color should use a safe fallback'
+    $env:THEME_BG = '#010101'
+    $env:THEME_ACCENT = '#020202'
+    $Theme = Join-Path $Repository 'packages/psmux/.tmux/themes/vscode-dark-modern/colors.ps1'
+    $ThemeDirectory = Join-Path $HOME '.config/dotfiles'
+    New-Item -ItemType Directory -Path $ThemeDirectory -Force | Out-Null
+    $ThemeFile = Join-Path $ThemeDirectory 'colors.json'
+    $Colors = '{"bg":"#123456","fg":"#d4d4d4","accent":"#007acc","dimfg":"#858585","border":"#3c3c3c","surface":"#252526","active_fg":"#ffffff"}'
+    Set-Content -LiteralPath $ThemeFile -Value $Colors
+    & $Theme
+    Assert-True ($global:DotfilesTestThemeOptions['status-style'] -eq 'fg=#d4d4d4,bg=#123456') 'Theme must read shared colors, not the terminal environment'
+    Assert-True ($global:DotfilesTestThemeOptions['pane-active-border-style'] -eq 'fg=#007acc') 'Theme lost the shared accent'
+    $global:DotfilesTestThemeOptions.Clear()
+    Set-Content -LiteralPath $ThemeFile -Value $Colors.Replace('#007acc', 'invalid')
+    $Rejected = $false
+    try { & $Theme } catch { $Rejected = $_.Exception.Message -like '*invalid color*' }
+    Assert-True ($Rejected -and $global:DotfilesTestThemeOptions.Count -eq 0) 'Invalid colors must fail before applying any options'
 
     # The availability checker only resolves names. Checked applications must
     # never run; git/vim above would reject an invocation here.
@@ -241,14 +255,14 @@ try {
         if ($Name -ne $global:DotfilesTestMissingCommand) { [pscustomobject]@{ Name = $Name } }
     }
     $global:DotfilesTestMissingCommand = ''
-    $Output = & (Join-Path $Repository 'scripts/check-tools.ps1')
+    $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
     Assert-True ($LASTEXITCODE -eq 0 -and -not ($Output -match '^MISSING')) 'Complete availability check should pass'
     $global:DotfilesTestMissingCommand = 'sk'
-    $Output = & (Join-Path $Repository 'scripts/check-tools.ps1')
+    $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
     Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match '^MISSING  sk ')) 'Missing-command check should fail with code 1'
     foreach ($Name in @('opencode', 'atuin', 'nu')) {
         $global:DotfilesTestMissingCommand = $Name
-        $Output = & (Join-Path $Repository 'scripts/check-tools.ps1')
+        $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
         Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match "^MISSING  $Name ")) 'Missing native commands must fail the availability-only check'
     }
 

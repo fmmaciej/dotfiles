@@ -1,6 +1,7 @@
 # psmux
 
-Configuration: `.tmux.conf` and `.tmux/`, managed by the `tmux` Stow package.
+Configuration: `.tmux.conf` and `.tmux/`, managed by `packages/psmux` in the native
+Windows profile. Mac and WSL instead select GNU tmux plus a small platform overlay.
 [WezTerm](wezterm.md#startup) starts the session picker.
 
 ## Layout
@@ -8,7 +9,8 @@ Configuration: `.tmux.conf` and `.tmux/`, managed by the `tmux` Stow package.
 - New sessions start with one pane, not an imposed split layout.
 - Status shows the session name, window indices/names, prefix/zoom/sync state,
   battery when present, date and time.
-- Active windows and pane borders use the [shared WezTerm accent](wezterm.md#shared-palette).
+- Active windows and pane borders use the [shared accent](packages.md#shared-terminal-colors),
+  even when psmux starts outside WezTerm.
 
 ## Keys
 

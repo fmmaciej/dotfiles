@@ -79,7 +79,7 @@ try {
     $Directory = Join-Path $Fixture 'caller directory with spaces'
     New-Item -ItemType Directory -Path $Directory -Force | Out-Null
     Set-Location -LiteralPath $Directory
-    . (Join-Path $Repository 'powershell/.config/powershell/20-skim.ps1')
+    . (Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps1')
     Assert-True ($null -ne $script:Handler) 'Ctrl+T was not registered'
     $Body = $script:Handler.ToString()
     Assert-True ($Body.Contains('[Diagnostics.Process]::new()')) 'Ctrl+T must use a direct process'

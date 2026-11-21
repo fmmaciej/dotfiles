@@ -51,8 +51,8 @@ try {
     if (-not $Source) {
         # Obtain all helpers in one download, without Git or the GitHub API.
         if ($Revision -and $Revision -cnotmatch '^[0-9a-f]{40}$') { throw 'Expected a full Git commit SHA.' }
-        $ArchiveRef = 'refs/heads/windows-next'
-        $ArchiveDirectory = 'dotfiles-windows-next'
+        $ArchiveRef = 'refs/heads/dotfiles-next'
+        $ArchiveDirectory = 'dotfiles-dotfiles-next'
         if ($Revision) {
             $ArchiveRef = $Revision
             $ArchiveDirectory = "dotfiles-$Revision"
@@ -66,14 +66,14 @@ try {
         $Revision = $ArchiveRevision
         Expand-Archive -LiteralPath $Archive -DestinationPath $DownloadRoot
         $Source = Join-Path $DownloadRoot $ArchiveDirectory
-        foreach ($Relative in @('bootstrap.ps1', 'scripts/windows/tools.ps1', 'scripts/windows/dotfiles.ps1')) {
+        foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1')) {
             if (-not (Test-Path -LiteralPath (Join-Path $Source $Relative) -PathType Leaf)) {
                 throw "GitHub archive is missing $Relative."
             }
         }
     }
 
-    . (Join-Path $Source 'scripts/windows/tools.ps1')
+    . (Join-Path $Source 'scripts/dotfiles/windows/tools.ps1')
     Ensure-Scoop
     Ensure-ScoopPackage git
     Ensure-ScoopPackage pwsh
@@ -88,20 +88,20 @@ try {
 
     Ensure-WindowsTools
     Ensure-CompletionPredictor
-    . (Join-Path $Source 'scripts/windows/dotfiles.ps1')
+    . (Join-Path $Source 'scripts/dotfiles/windows/dotfiles.ps1')
     $Repository = Ensure-DotfilesCheckout -Path $RepositoryPath -Revision $Revision
     # Existing checkouts keep their own helpers and changes; no pull/reset/stash.
-    . (Join-Path $Repository 'scripts/windows/tools.ps1')
-    . (Join-Path $Repository 'scripts/windows/dotfiles.ps1')
+    . (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
+    . (Join-Path $Repository 'scripts/dotfiles/windows/dotfiles.ps1')
     $MsysRoot = Invoke-Scoop -Arguments @('prefix', 'msys2')
     Assert-DotfilesHost
     Assert-NativeSymlinks
     Ensure-Stow -MsysRoot $MsysRoot
+    Ensure-Renderer -Repository $Repository -MsysRoot $MsysRoot
     Install-DotfilesLinks -Repository $Repository -MsysRoot $MsysRoot
-    Install-AtuinNushellIntegration
     Install-PsmuxPlugins
     Install-VimPlugins
-    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repository 'scripts/check-tools.ps1')
+    & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Repository 'scripts/dotfiles.ps1') check-tools -Profile windows -MsysRoot $MsysRoot
     if ($LASTEXITCODE -ne 0) { throw 'Some tools are missing from PATH; see the availability check above.' }
     Write-Host 'Ready. Open WezTerm. SF Mono is optional and must be installed separately.'
 } finally {

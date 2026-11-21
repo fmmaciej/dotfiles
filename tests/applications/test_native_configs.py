@@ -1,0 +1,240 @@
+"""Isolated application startup and platform composition, never live sessions."""
+import os
+import importlib.util
+from pathlib import Path
+import pty
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+import unittest
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ApplicationTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('yazi'), 'Native macOS Yazi required')
+    def test_real_yazi_expands_mac_openers_without_starting_gui_apps(self):
+        import tomli_w
+        spec = importlib.util.spec_from_file_location('yazi_renderer', ROOT / 'scripts/dotfiles/render-config.py')
+        renderer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(renderer)
+        relative = '.config/yazi/yazi.toml'
+        config = tomllib.loads(renderer.render([
+            ROOT / 'packages/yazi' / relative, ROOT / 'packages/yazi-mac' / relative,
+        ]))
+        config_dir = self.home / '.config/yazi'
+        config_dir.mkdir(parents=True)
+        workspace = self.home / 'workspace'
+        workspace.mkdir()
+        entry = workspace / "file with spaces and 'quotes'.txt"
+        entry.write_text('synthetic opener fixture\n')
+        tools = self.home / 'tools'
+        tools.mkdir()
+        launcher = tools / 'open'
+        launcher.write_text('#!/bin/sh\ntmp="$AUDIT_OPEN_LOG.$$"\nprintf "%s\\0" "$@" > "$tmp"\nmv "$tmp" "$AUDIT_OPEN_LOG"\n')
+        launcher.chmod(0o755)
+        log = self.home / 'open-arguments'
+        env = {
+            'HOME': str(self.home), 'PATH': str(tools) + os.pathsep + os.environ['PATH'],
+            'TERM': 'xterm-256color', 'LANG': 'en_US.UTF-8',
+            'XDG_CONFIG_HOME': str(self.home / '.config'),
+            'XDG_DATA_HOME': str(self.home / 'data'), 'XDG_CACHE_HOME': str(self.home / 'cache'),
+            'YAZI_CONFIG_HOME': str(config_dir), 'AUDIT_OPEN_LOG': str(log),
+        }
+        for opener, prefix in [('open', []), ('preview-pic', ['-a', 'Preview']), ('preview-vid', ['-a', 'VLC'])]:
+            with self.subTest(opener=opener):
+                # Exercise each actual opener through Yazi's own expansion and
+                # process launcher. Only rule selection is made deterministic.
+                config['open']['rules'] = [{'url': '*', 'use': opener}]
+                (config_dir / 'yazi.toml').write_text(tomli_w.dumps(config))
+                log.unlink(missing_ok=True)
+                pid, master = pty.fork()
+                if pid == 0:
+                    os.chdir(workspace)
+                    os.execvpe('yazi', ['yazi', '--client-id', str(time.time_ns()), str(entry)], env)
+                output = bytearray()
+                status = None
+                try:
+                    import fcntl
+                    import struct
+                    import termios
+                    fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 120, 0, 0))
+                    deadline = time.monotonic() + 15
+                    next_open = time.monotonic() + 1
+                    while time.monotonic() < deadline and not log.exists():
+                        ready, _, _ = select.select([master], [], [], 0.1)
+                        if ready:
+                            try:
+                                chunk = os.read(master, 65536)
+                            except OSError:
+                                break
+                            if not chunk:
+                                break
+                            output.extend(chunk)
+                            if b'\x1b[0c' in chunk:
+                                os.write(master, b'\x1b[?1;2c')
+                        if time.monotonic() >= next_open:
+                            os.write(master, b'o')
+                            next_open = time.monotonic() + 0.5
+                        finished, status_code = os.waitpid(pid, os.WNOHANG)
+                        if finished:
+                            status = status_code
+                            break
+                    self.assertTrue(log.exists(), f'Yazi did not run {opener}: {bytes(output[-1500:])!r}')
+                    arguments = log.read_bytes().split(b'\0')[:-1]
+                    self.assertEqual([arg.decode() for arg in arguments], prefix + [str(entry)])
+                finally:
+                    if status is None:
+                        os.kill(pid, signal.SIGTERM)
+                        os.waitpid(pid, 0)
+                    os.close(master)
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='df-app-', dir=os.environ.get('TMPDIR'))
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name).resolve()
+        self.env = os.environ | {'HOME': str(self.home), 'XDG_CONFIG_HOME': str(self.home / '.config')}
+        for name in ('TMUX', 'VIMINIT', 'EXINIT', 'VIM', 'VIMRUNTIME', 'ZDOTDIR'):
+            self.env.pop(name, None)
+
+    def package(self, name):
+        shutil.copytree(ROOT / 'packages' / name, self.home, dirs_exist_ok=True)
+
+    def render_colors(self, *formats):
+        spec = importlib.util.spec_from_file_location('shared_colors', ROOT / 'scripts/dotfiles/render-config.py')
+        renderer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(renderer)
+        target = self.home / '.config/dotfiles'
+        target.mkdir(parents=True)
+        for extension, content in renderer.render_colors(
+                ROOT / 'packages/common/.config/dotfiles/colors', formats).items():
+            (target / f'colors.{extension}').write_text(content)
+
+    @unittest.skipUnless(shutil.which('vim'), 'Vim required')
+    def test_vim_unix_and_native_runtime_paths_keep_settings_and_plugins(self):
+        self.package('vim')
+        output = self.home / 'result.txt'
+        for windows in (False, True):
+            if windows:
+                self.package('vim-windows')
+                (self.home / 'vimfiles/autoload').mkdir(parents=True)
+                shutil.copyfile(self.home / '.vim/autoload/plug.vim', self.home / 'vimfiles/autoload/plug.vim')
+            expression = "[g:dotfiles_vim_dir, string(&number), string(&scrolloff), string(&shiftwidth), maparg('<F5>', 'n'), join(sort(keys(g:plugs)), ',')]"
+            result = subprocess.run(['vim', '-N', '-n', '-i', 'NONE', '-es', '-u', str(self.home / '.vimrc'),
+                                     '-c', f"call writefile({expression}, '{output}')", '-c', 'qa!'],
+                                    env=self.env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            lines = output.read_text().splitlines()
+            self.assertEqual(lines[0], str(self.home / ('vimfiles' if windows else '.vim')))
+            self.assertEqual(lines[1:4], ['1', '8', '4'])
+            self.assertIn('strftime', lines[4])
+            self.assertEqual(lines[5], 'nerdtree,vim-airline,vim-airline-themes,vim-code-dark,vim-surround')
+
+    @unittest.skipUnless(shutil.which('lua'), 'Lua required')
+    def test_wezterm_platforms_keep_fonts_launchers_keys_and_focus_decorations(self):
+        self.package('wezterm')
+        self.render_colors('lua')
+        source = r'''
+local callbacks = {}
+local actions = setmetatable({}, {__index = function(_, name)
+  return function(value) return {name=name, value=value} end
+end})
+local wezterm = {home_dir=os.getenv('HOME'), action=actions,
+  config_builder=function() return {} end,
+  font=function(value) return value end,
+  font_with_fallback=function(value) return value end,
+  on=function(name, value) callbacks[name]=value end,
+}
+package.preload.wezterm = function() return wezterm end
+package.path = wezterm.home_dir .. '/.config/wezterm/?.lua;' .. package.path
+local config = dofile(wezterm.home_dir .. '/.wezterm.lua')
+assert(config.font[1].family == 'SF Mono')
+assert(config.colors.background == '#1e1e1e')
+assert(config.colors.tab_bar.active_tab.bg_color == '#252526')
+assert(config.colors.ansi[1] == '#000000' and config.colors.brights[8] == '#ffffff')
+assert(config.set_environment_variables.THEME_ACCENT == '#007acc')
+assert(config.scrollback_lines == 100000)
+if os.getenv('TEST_PLATFORM') == 'mac' then
+  assert(config.font_size == 14 and config.window_frame.font_size == 14)
+  assert(config.default_prog[1] == '/bin/zsh')
+  assert(config.keys[1].key == 'K' and config.keys[1].mods == 'CMD')
+  assert(config.font[2].family == 'Symbols Nerd Font')
+  assert(config.set_environment_variables.THEME_SURFACE_BG == nil)
+else
+  assert(config.font_size == 11 and config.window_frame.font_size == 11)
+  assert(config.default_prog[1] == 'pwsh.exe')
+  assert(config.default_prog[#config.default_prog]:match('psmux%-session.ps1$'))
+  assert(config.font[2].family == 'JetBrains Mono')
+  assert(#config.launch_menu == 1 and #config.keys == 7)
+  assert(config.set_environment_variables.THEME_SURFACE_BG == '#252526')
+  assert(config.set_environment_variables.THEME_ACTIVE_FG == '#ffffff')
+end
+callbacks['toggle-focus-mode']({set_config_overrides=function(_, value)
+  assert(value.window_decorations == config.window_decorations)
+end})
+'''
+        for platform in ('mac', 'windows'):
+            self.package('wezterm-' + platform)
+            result = subprocess.run(['lua', '-'], input=source, env=self.env | {'TEST_PLATFORM': platform},
+                                    text=True, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which('zsh'), 'Zsh required')
+    def test_zsh_git_helper_resolves_the_source_checkout(self):
+        module = self.home / 'dotfiles.zsh'
+        module.symlink_to(ROOT / 'packages/zsh/.config/zsh/50-dotfiles.zsh')
+        result = subprocess.run(['zsh', '-f', '-c', 'source "$1"; print -r -- "$DOTFILES_REPOSITORY"',
+                                 'fixture', str(module)], env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(ROOT))
+
+    @unittest.skipUnless(shutil.which('tmux'), 'GNU tmux required')
+    def test_isolated_tmux_servers_preserve_prefix_zoom_shell_and_clipboard(self):
+        self.package('tmux')
+        self.render_colors('tmux')
+        tpm = self.home / '.tmux/plugins/tpm/tpm'
+        tpm.parent.mkdir(parents=True)
+        tpm.write_text('#!/bin/sh\nexit 0\n')
+        tpm.chmod(0o755)
+        for platform, shell in [('mac', '/bin/zsh'), ('wsl', '/bin/bash')]:
+            self.package('tmux-' + platform)
+            name = 'df-' + uuid.uuid4().hex[:8]
+            # Dedicated socket name; never talks to the user's tmux server.
+            command = ['tmux', '-L', name]
+            env = self.env | {'TMUX_TMPDIR': '/private/tmp' if os.uname().sysname == 'Darwin' else '/tmp', 'SHELL': shell}
+            env['THEME_ACCENT'] = '#010101'  # An inherited terminal value no longer overrides shared colors.
+            try:
+                started = subprocess.run(command + ['-f', str(self.home / '.tmux.conf'),
+                                         'new-session', '-d', '-s', 'fixture'], env=env,
+                                         capture_output=True, text=True, timeout=10)
+                self.assertEqual(started.returncode, 0, started.stderr)
+
+                def query(*args):
+                    return subprocess.check_output(command + list(args), env=env, text=True).strip()
+
+                self.assertEqual(query('show-options', '-gv', 'prefix'), 'C-a')
+                self.assertEqual(query('show-options', '-gv', 'default-shell'), shell)
+                self.assertEqual(query('show-options', '-gv', 'status'), 'on')
+                self.assertEqual(query('show-options', '-gv', 'status-style'), 'fg=#d4d4d4,bg=#1e1e1e')
+                self.assertEqual(query('show-options', '-gv', 'pane-active-border-style'), 'fg=#007acc')
+                self.assertIn('resize-pane -Z', query('list-keys', '-T', 'prefix', 'z'))
+                self.assertIn('vscode-dark-modern', (self.home / '.tmux/modules/60-theme.conf').read_text())
+                clipboard = query('list-keys', '-T', 'copy-mode-vi', 'y')
+                self.assertIn('pbcopy' if platform == 'mac' else 'copy-selection-and-cancel', clipboard)
+                if platform == 'mac':
+                    self.assertEqual(query('show-options', '-gv', '@plugin'), 'tmux-plugins/tmux-urlview')
+                    self.assertIn('tmux-plugins/tmux-yank', (self.home / '.tmux/modules/50-plugins.conf').read_text())
+                else:
+                    self.assertNotIn('@plugin', query('show-options', '-g'))
+            finally:
+                subprocess.run(command + ['kill-server'], env=env, capture_output=True)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -37,9 +37,9 @@ function New-ArchiveFixture {
     param([string] $Directory, [string] $Comment, [switch] $MissingHelper)
     $Root = Join-Path $Fixture ([guid]::NewGuid().ToString('N'))
     $Source = Join-Path $Root $Directory
-    New-Item -ItemType Directory -Path (Join-Path $Source 'scripts/windows') -Force | Out-Null
-    foreach ($Relative in @('bootstrap.ps1', 'scripts/windows/tools.ps1', 'scripts/windows/dotfiles.ps1')) {
-        if ($MissingHelper -and $Relative -eq 'scripts/windows/tools.ps1') { continue }
+    New-Item -ItemType Directory -Path (Join-Path $Source 'scripts/dotfiles/windows') -Force | Out-Null
+    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1')) {
+        if ($MissingHelper -and $Relative -eq 'scripts/dotfiles/windows/tools.ps1') { continue }
         Set-Content -LiteralPath (Join-Path $Source $Relative) -Value '# synthetic; never executed'
     }
     $Zip = "$Root.zip"
@@ -74,7 +74,7 @@ function Invoke-ArchiveFixture {
         return [pscustomobject]@{
             Revision = $Revision
             Directory = Split-Path -Leaf $Source
-            HelperExists = Test-Path -LiteralPath (Join-Path $Source 'scripts/windows/tools.ps1')
+            HelperExists = Test-Path -LiteralPath (Join-Path $Source 'scripts/dotfiles/windows/tools.ps1')
         }
     } finally {
         if ($DownloadRoot -and (Test-Path -LiteralPath $DownloadRoot)) {
@@ -85,10 +85,10 @@ function Invoke-ArchiveFixture {
 
 try {
     New-Item -ItemType Directory -Path $Fixture | Out-Null
-    $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-windows-next' -Comment $Commit
+    $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-dotfiles-next' -Comment $Commit
     $Result = Invoke-ArchiveFixture
-    Assert-True ($script:Requests.Count -eq 1 -and $script:Requests[0] -eq 'https://github.com/fmmaciej/dotfiles/archive/refs/heads/windows-next.zip') 'Default bootstrap must download the branch once'
-    Assert-True ($Result.Revision -eq $Commit -and $Result.Directory -eq 'dotfiles-windows-next' -and $Result.HelperExists) 'Branch archive SHA or source directory was lost'
+    Assert-True ($script:Requests.Count -eq 1 -and $script:Requests[0] -eq 'https://github.com/fmmaciej/dotfiles/archive/refs/heads/dotfiles-next.zip') 'Default bootstrap must download the branch once'
+    Assert-True ($Result.Revision -eq $Commit -and $Result.Directory -eq 'dotfiles-dotfiles-next' -and $Result.HelperExists) 'Branch archive SHA or source directory was lost'
 
     $script:ArchiveFixture = New-ArchiveFixture -Directory "dotfiles-$Commit" -Comment $Commit
     $Result = Invoke-ArchiveFixture -RequestedRevision $Commit
@@ -109,13 +109,13 @@ try {
     Assert-True ($Rejected -and $script:Requests.Count -eq $RequestCount) 'Invalid revisions must fail before downloading'
 
     foreach ($Comment in @('', ('x' * 40), ('a' * 39), ('a' * 41))) {
-        $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-windows-next' -Comment $Comment
+        $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-dotfiles-next' -Comment $Comment
         $Rejected = $false
         try { Invoke-ArchiveFixture } catch { $Rejected = $_.Exception.Message -like 'GitHub archive has no*' }
         Assert-True $Rejected 'Missing or malformed archive SHA must stop setup'
     }
 
-    $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-windows-next' -Comment $Commit
+    $script:ArchiveFixture = New-ArchiveFixture -Directory 'dotfiles-dotfiles-next' -Comment $Commit
     $Bytes = [IO.File]::ReadAllBytes($script:ArchiveFixture)
     $Bytes[$Bytes.Length - 62] = 0
     [IO.File]::WriteAllBytes($script:ArchiveFixture, $Bytes)
@@ -123,7 +123,7 @@ try {
     try { Invoke-ArchiveFixture } catch { $Rejected = $_.Exception.Message -like 'GitHub archive has no*' }
     Assert-True $Rejected 'A SHA without a valid ZIP end record must be rejected'
 
-    foreach ($Directory in @('dotfiles-windows-next', 'unexpected-root')) {
+    foreach ($Directory in @('dotfiles-dotfiles-next', 'unexpected-root')) {
         $script:ArchiveFixture = New-ArchiveFixture -Directory $Directory -Comment $Commit -MissingHelper
         $Rejected = $false
         try { Invoke-ArchiveFixture } catch { $Rejected = $_.Exception.Message -like 'GitHub archive is missing*' }

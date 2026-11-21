@@ -6,7 +6,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Source = Join-Path $Repository "powershell/.config/powershell/50-dotfiles.ps1"
+$Source = Join-Path $Repository "packages/powershell/.config/powershell/50-dotfiles.ps1"
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -72,7 +72,7 @@ function Test-DotUpdate {
 
 try {
     $Repo = Join-Path $Fixture "repo with spaces"
-    $HelperDir = Join-Path $Repo "powershell/.config/powershell"
+    $HelperDir = Join-Path $Repo "packages/powershell/.config/powershell"
     $Other = Join-Path $Fixture "some other directory"
     $HomeDir = Join-Path $Fixture "synthetic home/.config/powershell"
     New-Item -ItemType Directory -Path $HelperDir, $Other, $HomeDir | Out-Null

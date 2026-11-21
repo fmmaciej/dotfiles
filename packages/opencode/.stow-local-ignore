@@ -1,0 +1,3 @@
+# Keep vendored license/documentation files in the deployed package, too.
+^/\.stow-local-ignore$
+node_modules

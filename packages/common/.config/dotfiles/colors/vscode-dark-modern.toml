@@ -1,0 +1,19 @@
+# VS Code Dark Modern — default shared terminal colors.
+background = "#1e1e1e"
+foreground = "#d4d4d4"
+accent = "#007acc"
+dim_foreground = "#858585"
+border = "#3c3c3c"
+surface = "#252526"
+hover_surface = "#2a2a2a"
+cursor = "#aeafad"
+selection_background = "#264f78"
+selection_foreground = "#d4d4d4"
+ansi = [
+  "#000000", "#f44747", "#6a9955", "#d7ba7d",
+  "#569cd6", "#c586c0", "#4ec9b0", "#d4d4d4",
+]
+brights = [
+  "#666666", "#f44747", "#b5cea8", "#dcdcaa",
+  "#9cdcfe", "#c586c0", "#4fc1ff", "#ffffff",
+]

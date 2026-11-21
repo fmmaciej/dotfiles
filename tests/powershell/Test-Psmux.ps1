@@ -1,7 +1,7 @@
 # Development fixtures only: no real psmux, CIM, clipboard or plugin is executed.
 $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$Scripts = Join-Path $Repository 'tmux/.tmux/scripts'
+$Scripts = Join-Path $Repository 'packages/psmux/.tmux/scripts'
 $Fixture = Join-Path ([IO.Path]::GetTempPath()) ('dotfiles-psmux-test-' + [guid]::NewGuid().ToString('N'))
 $OriginalHome = $HOME
 $SavedEnvironment = @{}
@@ -25,6 +25,9 @@ $global:DotfilesPsmuxTest = @{
 try {
     New-Item -ItemType Directory -Path $Fixture | Out-Null
     Set-Variable -Name HOME -Value $Fixture -Force
+    $ThemeDirectory = Join-Path $HOME '.config/dotfiles'
+    New-Item -ItemType Directory -Path $ThemeDirectory -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $ThemeDirectory 'colors.json') -Value '{"bg":"#1e1e1e","fg":"#d4d4d4","accent":"#007acc","dimfg":"#858585","border":"#3c3c3c","surface":"#252526","active_fg":"#ffffff"}'
     $env:PSMUX_DATA_DIR = Join-Path $Fixture 'registry with spaces'
     New-Item -ItemType Directory -Path $env:PSMUX_DATA_DIR | Out-Null
     Set-Content -LiteralPath (Join-Path $env:PSMUX_DATA_DIR 'session-a.port') -Value '31001'
@@ -110,7 +113,7 @@ try {
     $Before = $global:DotfilesPsmuxTest.Calls.Count
     & (Join-Path $Scripts 'battery.ps1')
     Assert-True ($global:DotfilesPsmuxTest.Calls.Count -eq $Before + 1 -and $global:DotfilesPsmuxTest.Calls[-1][2] -eq 'has-session') 'Battery should stop with its own server, not follow session B'
-    foreach ($Script in @((Join-Path $Scripts 'startup.ps1'), (Join-Path $Repository 'tmux/.tmux/themes/vscode-dark-modern/colors.ps1'))) {
+    foreach ($Script in @((Join-Path $Scripts 'startup.ps1'), (Join-Path $Repository 'packages/psmux/.tmux/themes/vscode-dark-modern/colors.ps1'))) {
         $Before = $global:DotfilesPsmuxTest.Calls.Count
         $Rejected = $false
         try { & $Script } catch { $Rejected = $true }

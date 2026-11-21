@@ -24,11 +24,13 @@ exit
 ## Atuin
 
 - `Ctrl+R` opens [Atuin](atuin.md); Up Arrow remains unchanged.
-- Bootstrap asks `nu --no-config-file` for its user-data directory, then generates
-  `vendor/autoload/dotfiles-atuin.nu` there with `atuin init nu`.
+- Deployment asks `nu --no-config-file` for its user-data directory, generates
+  `.generated/windows/nushell/dotfiles-atuin.nu` with `atuin init nu`, then links it
+  into `vendor/autoload`. The `nushell` profile package selects this operation.
 - Native Nu autoload loads this integration on launch. No edits to an existing
   `config.nu` or `env.nu`, shell replacement, history import or account login occur.
 - `dot update`, run from PowerShell, updates Nu and Atuin and refreshes this
-  generated file. Other autoload files are preserved.
+  generated file. Other autoload files are preserved. Configuration uninstall
+  removes only the owned autoload link, leaving generated output and history.
 
 [Nushell configuration and autoload](https://www.nushell.sh/book/configuration.html)

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
 import test from "node:test"
 import {
   sessionState, statusLayout, tabIcon, tabSpinnerFrames, vimField, vimLabels, vimLabelWidth, vimPrefixWidth, visibleTabs,
-} from "../../opencode/.config/opencode/plugins/personal-ui/state.mjs"
+} from "../../packages/opencode/.config/opencode/plugins/personal-ui/state.mjs"
 
 test("Vim labels are right aligned in seven cells with exactly one space before the separator", () => {
   assert.equal(vimLabelWidth, 7)
@@ -83,7 +83,7 @@ test("Vim modes, all six Kei states, and spinner frames never move either separa
 })
 
 test("vendored prompt and Vim engine is byte-for-byte the verified upstream beta", () => {
-  const bytes = readFileSync(new URL("../../opencode/.config/opencode/plugins/personal-ui/vendor/vim.js", import.meta.url))
+  const bytes = readFileSync(new URL("../../packages/opencode/.config/opencode/plugins/personal-ui/vendor/vim.js", import.meta.url))
   const boundary = bytes.indexOf("// src/tui.tsx\nvar PLUGIN_ID")
   assert.equal(boundary, 148263)
   assert.equal(createHash("sha256").update(bytes.subarray(0, boundary)).digest("hex"),

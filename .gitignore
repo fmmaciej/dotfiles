@@ -2,6 +2,8 @@
 # New source files must be visible to Git; never restore the old blanket '*'.
 
 # Local settings and credentials stay outside the managed package contents.
+.generated/
+.venv/
 **/proxy.local.psd1
 **/env.local
 **/.env
