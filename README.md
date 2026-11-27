@@ -1,16 +1,52 @@
 # Dotfiles
 
+## Requirements
+
+- **All profiles**
+  - Python 3.11+
+  - GNU Stow (tested with 2.4.1)
+  - Symbolic link support
+  - Renderer dependencies for install and preview
+- **macOS:** Homebrew for the quick start.
+- **WSL**
+  - Setup inside WSL, using its Linux home directory
+  - Flyline: x86-64, glibc 2.39+, Bash 5.3; Readline fallback
+- **Native Windows**
+  - Windows x64
+  - Native symlink permissions (e.g. Developer Mode)
+  - Non-admin bootstrap; sets up PowerShell 7 and MSYS2
+
+Python and Stow are needed for deployment, not application startup.
+
+## Applications
+
 One shared branch, application packages and explicit `mac`, `wsl` and native
 `windows` profiles. GNU Stow links configuration files; platform overlays contain
 only differences. Edit sources in `packages/`.
 
-| Profile | Environment |
-| --- | --- |
-| `mac` | Zsh/Oh My Zsh, fzf, WezTerm, GNU tmux/TPM, Vim, Yazi, urlview, rTorrent |
-| `wsl` | Bash/Flyline, skim, Atuin, zoxide, Starship, GNU tmux, Vim, Yazi |
-| `windows` | PowerShell 7/PSReadLine/CompletionPredictor, skim, Atuin, WezTerm, psmux, Vim, Yazi, optional Nushell |
+| Application | macOS | WSL | Native Windows |
+| --- | :---: | :---: | :---: |
+| [Zsh](https://zsh.sourceforge.io/) / [Oh My Zsh](https://ohmyz.sh/) | + | - | - |
+| [Bash](https://www.gnu.org/software/bash/) / [Flyline](https://github.com/fmmaciej/flyline) | - | + | - |
+| [PowerShell 7](https://github.com/PowerShell/PowerShell) / [PSReadLine](https://github.com/PowerShell/PSReadLine) / [CompletionPredictor](https://github.com/PowerShell/CompletionPredictor) | - | - | + |
+| [Nushell](https://www.nushell.sh/) | - | - | + |
+| [fzf](https://github.com/junegunn/fzf) | + | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) |
+| [WezTerm](https://wezterm.org/) | + | - | + |
+| [GNU tmux](https://github.com/tmux/tmux) | + | + | + ([psmux](https://github.com/psmux/psmux)) |
+| [Vim](https://www.vim.org/) | + | + | + |
+| [Yazi](https://yazi-rs.github.io/) | + | + | + |
+| [Atuin](https://atuin.sh/) | - | + | + |
+| [zoxide](https://github.com/ajeetdsouza/zoxide) | - | + | - |
+| [Starship](https://starship.rs/) | - | + | + |
+| [OpenCode](https://opencode.ai/) ([personal UI](docs/opencode.md)) | + | + | + |
+| [EditorConfig](https://editorconfig.org/) | + | + | + |
+| [urlview](https://packages.debian.org/sid/misc/urlview) | + | - | - |
+| [rTorrent](https://github.com/rakshasa/rtorrent) | + | - | - |
 
-All profiles include EditorConfig and the [personal OpenCode UI](docs/opencode.md).
+`+` means the profile provides configuration or integration. `-` means the
+profile does not provide it, not that the application is unavailable.
+Nushell is optional, and the macOS tmux configuration includes TPM.
+The WSL profile does not include a separate WezTerm configuration.
 The Yazi configuration targets Yazi 26.9+ on all three platforms.
 WSL has its own Linux HOME; it is not the native Windows profile.
 Remote clone examples require the branch to be published; otherwise use the local
@@ -55,7 +91,6 @@ Install SF Mono and Symbols Nerd Font if desired. Start WezTerm after setup.
 Run inside WSL. Install Git, GNU Stow, Python 3.11+ with venv/pip, Bash 5.3,
 `bash-completion`, Starship, Atuin, fd, sd, skim (`sk`), ripgrep, bat, zoxide, Yazi,
 GNU tmux, Vim, OpenCode and curl using your distribution or upstream installers.
-Flyline's pinned binary requires x86_64 Linux with glibc 2.39+.
 
 ```sh
 git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME/.dotfiles"
@@ -75,9 +110,6 @@ Use `DOTFILES_ENABLE_FLYLINE=0 bash` to explicitly disable it. See
 [Flyline](docs/flyline.md) for keybindings and compatibility.
 
 ## Quick start: native Windows
-
-Use regular, non-administrator PowerShell on Windows x64. Enable Windows Developer
-Mode if permitted by your policy: deployment requires real symlinks.
 
 From a local checkout:
 
