@@ -43,7 +43,7 @@ only differences. Edit sources in `packages/`.
 | [Navi](https://github.com/denisidoro/navi) | - | - | - | + |
 | [Git](https://git-scm.com/) | - | - | - | + (config templates) |
 | [OpenSSH](https://www.openssh.com/) | - | - | - | + (config template) |
-| [OpenCode](https://opencode.ai/) ([personal UI](docs/opencode.md)) | + | + | + | - |
+| [OpenCode](https://opencode.ai/) ([personal UI](docs/packages/opencode.md)) | + | + | + | - |
 | [EditorConfig](https://editorconfig.org/) | + | + | + | - |
 | [urlview](https://packages.debian.org/sid/misc/urlview) | + | - | - | - |
 | [rTorrent](https://github.com/rakshasa/rtorrent) | + | - | - | - |
@@ -121,7 +121,7 @@ exec bash -l
 
 In Vim run `:PlugInstall`. Flyline is enabled by default; Readline is the fallback.
 Use `DOTFILES_ENABLE_FLYLINE=0 bash` to explicitly disable it. See
-[Flyline](docs/flyline.md) for keybindings and compatibility.
+[Flyline](docs/packages/flyline.md) for keybindings and compatibility.
 
 ## Quick start: native Windows
 
@@ -135,7 +135,7 @@ git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME
 Bootstrap prepares Scoop tools, MSYS2/Stow/Python, the renderer environment,
 configuration links, Nu's Atuin autoload, psmux plugins and Vim plugins. Open
 WezTerm when it finishes. Existing checkouts are validated, never pulled/reset.
-See [Windows bootstrap](docs/bootstrap.md), including the download-only entry point.
+See [Windows bootstrap](docs/packages/bootstrap.md), including the download-only entry point.
 
 **Until this branch is published, use the local implementation worktree instead:**
 

@@ -9,7 +9,7 @@ Windows profile. Mac and WSL instead select GNU tmux plus a small platform overl
 - New sessions start with one pane, not an imposed split layout.
 - Status shows the session name, window indices/names, prefix/zoom/sync state,
   battery when present, date and time.
-- Active windows and pane borders use the [shared accent](packages.md#shared-terminal-colors),
+- Active windows and pane borders use the [shared accent](../packages.md#shared-terminal-colors),
   even when psmux starts outside WezTerm.
 
 ## Keys

@@ -30,7 +30,7 @@ passed through for psmux copy mode instead of scrolling the outer terminal.
 
 ## Shared colors
 
-WezTerm, GNU tmux and psmux share [colors from the `common` package](packages.md#shared-terminal-colors).
+WezTerm, GNU tmux and psmux share [colors from the `common` package](../packages.md#shared-terminal-colors).
 WezTerm reads the generated `colors.lua` and still exports `THEME_*` for other
 terminal tools. The two multiplexers no longer use those environment variables;
 they read their own generated files directly.

@@ -58,4 +58,4 @@ These tests do not start OpenCode, send model requests or inspect private sessio
 Node.js is not required to run Scoop's standalone OpenCode executable. Native
 Windows terminal behavior still needs a smoke test in WezTerm/psmux.
 
-[Vim runtime provenance and license](../packages/opencode/.config/opencode/plugins/personal-ui/vendor/README.md)
+[Vim runtime provenance and license](../../packages/opencode/.config/opencode/plugins/personal-ui/vendor/README.md)
