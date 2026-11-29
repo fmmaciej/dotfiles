@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- **All profiles**
+- **macOS, WSL and native Windows**
   - Python 3.11+
   - GNU Stow (tested with 2.4.1)
   - Symbolic link support
@@ -24,30 +24,44 @@ One shared branch, application packages and explicit `mac`, `wsl` and native
 `windows` profiles. GNU Stow links configuration files; platform overlays contain
 only differences. Edit sources in `packages/`.
 
-| Application | macOS | WSL | Native Windows |
-| --- | :---: | :---: | :---: |
-| [Zsh](https://zsh.sourceforge.io/) / [Oh My Zsh](https://ohmyz.sh/) | + | - | - |
-| [Bash](https://www.gnu.org/software/bash/) / [Flyline](https://github.com/fmmaciej/flyline) | - | + | - |
-| [PowerShell 7](https://github.com/PowerShell/PowerShell) / [PSReadLine](https://github.com/PowerShell/PSReadLine) / [CompletionPredictor](https://github.com/PowerShell/CompletionPredictor) | - | - | + |
-| [Nushell](https://www.nushell.sh/) | - | - | + |
-| [fzf](https://github.com/junegunn/fzf) | + | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) |
-| [WezTerm](https://wezterm.org/) | + | - | + |
-| [GNU tmux](https://github.com/tmux/tmux) | + | + | + ([psmux](https://github.com/psmux/psmux)) |
-| [Vim](https://www.vim.org/) | + | + | + |
-| [Yazi](https://yazi-rs.github.io/) | + | + | + |
-| [Atuin](https://atuin.sh/) | - | + | + |
-| [zoxide](https://github.com/ajeetdsouza/zoxide) | - | + | - |
-| [Starship](https://starship.rs/) | - | + | + |
-| [OpenCode](https://opencode.ai/) ([personal UI](docs/opencode.md)) | + | + | + |
-| [EditorConfig](https://editorconfig.org/) | + | + | + |
-| [urlview](https://packages.debian.org/sid/misc/urlview) | + | - | - |
-| [rTorrent](https://github.com/rakshasa/rtorrent) | + | - | - |
+| Application | macOS | WSL | Native Windows | linux-remote |
+| --- | :---: | :---: | :---: | :---: |
+| [Zsh](https://zsh.sourceforge.io/) / [Oh My Zsh](https://ohmyz.sh/) | + | - | - | - |
+| [Bash](https://www.gnu.org/software/bash/) / [Flyline](https://github.com/fmmaciej/flyline) | - | + | - | + (Flyline optional) |
+| [PowerShell 7](https://github.com/PowerShell/PowerShell) / [PSReadLine](https://github.com/PowerShell/PSReadLine) / [CompletionPredictor](https://github.com/PowerShell/CompletionPredictor) | - | - | + | - |
+| [Nushell](https://www.nushell.sh/) | - | - | + | + (tool only) |
+| [fzf](https://github.com/junegunn/fzf) | + | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) |
+| [WezTerm](https://wezterm.org/) | + | - | + | - |
+| [GNU tmux](https://github.com/tmux/tmux) | + | + | + ([psmux](https://github.com/psmux/psmux)) | + (config only) |
+| [Zellij](https://zellij.dev/) | - | - | - | + (tool only) |
+| [Vim](https://www.vim.org/) | + | + | + | + (config only) |
+| [Neovim](https://neovim.io/) | - | - | - | + (tool only) |
+| [Yazi](https://yazi-rs.github.io/) | + | + | + | + (tool only) |
+| [Atuin](https://atuin.sh/) | - | + | + | + |
+| [zoxide](https://github.com/ajeetdsouza/zoxide) | - | + | - | + |
+| [Starship](https://starship.rs/) | - | + | + | + |
+| [Navi](https://github.com/denisidoro/navi) | - | - | - | + |
+| [Git](https://git-scm.com/) | - | - | - | + (config templates) |
+| [OpenSSH](https://www.openssh.com/) | - | - | - | + (config template) |
+| [OpenCode](https://opencode.ai/) ([personal UI](docs/opencode.md)) | + | + | + | - |
+| [EditorConfig](https://editorconfig.org/) | + | + | + | - |
+| [urlview](https://packages.debian.org/sid/misc/urlview) | + | - | - | - |
+| [rTorrent](https://github.com/rakshasa/rtorrent) | + | - | - | - |
 
 `+` means the profile provides configuration or integration. `-` means the
 profile does not provide it, not that the application is unavailable.
+`+ (tool only)` means the tool is installable without a bundled configuration.
+
+`linux-remote` shows what [remote-ssh](https://github.com/fmmaciej/remote-ssh)
+provides today, not a selectable dotfiles profile yet. The planned variant
+will share dotfiles configuration, retain additional remote helpers, and use
+its own bootstrap without requiring Python or GNU Stow. See the
+[remote-ssh tool profiles](https://github.com/fmmaciej/remote-ssh/blob/main/docs/install.md#local-install)
+for additional standalone tools.
+
 Nushell is optional, and the macOS tmux configuration includes TPM.
 The WSL profile does not include a separate WezTerm configuration.
-The Yazi configuration targets Yazi 26.9+ on all three platforms.
+The Yazi configuration targets Yazi 26.9+ on the three Stow profiles.
 WSL has its own Linux HOME; it is not the native Windows profile.
 Remote clone examples require the branch to be published; otherwise use the local
 `dotfiles-next` checkout. Never clone over an existing checkout.
