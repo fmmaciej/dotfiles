@@ -12,8 +12,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILDER = 'scripts/dotfiles/build-linux-remote.py'
-RENDERER = 'scripts/dotfiles/render-config.py'
+BUILDER = 'scripts/dotfiles/build/build-linux-remote.py'
+RENDERER = 'scripts/dotfiles/core/render-config.py'
 PROFILE = 'profiles/linux-remote'
 OID = '0123456789abcdef0123456789abcdef01234567'
 NATIVE_TMUX = 'packages/tmux/.tmux'
@@ -246,7 +246,7 @@ class LinuxRemotePackageTests(unittest.TestCase):
                     moved.rename(path)
 
     def test_native_deploy_cli_does_not_consume_build_only_profile(self):
-        result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/dotfiles/deploy.py'),
+        result = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/dotfiles/core/deploy.py'),
                                  'install', '--profile', 'linux-remote', '--dry-run'],
                                 cwd=self.work, env=self.env, capture_output=True, text=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)

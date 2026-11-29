@@ -7,7 +7,7 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('deploy', ROOT / 'scripts/dotfiles/deploy.py')
+spec = importlib.util.spec_from_file_location('deploy', ROOT / 'scripts/dotfiles/core/deploy.py')
 deploy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deploy)
 

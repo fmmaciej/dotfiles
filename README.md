@@ -77,7 +77,7 @@ brew install --cask wezterm visual-studio-code
 git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME/.dotfiles"
 cd "$HOME/.dotfiles"
 python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/dotfiles/requirements-render.txt
+.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
 ```
 
 Install OpenCode using its current supported installer and make `opencode`
@@ -110,7 +110,7 @@ GNU tmux, Vim, OpenCode and curl using your distribution or upstream installers.
 git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME/.dotfiles"
 cd "$HOME/.dotfiles"
 python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/dotfiles/requirements-render.txt
+.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
 ./scripts/dotfiles.sh check-tools --profile wsl
 ./scripts/dotfiles.sh install-flyline --profile wsl --dry-run
 ./scripts/dotfiles.sh install-flyline --profile wsl --apply

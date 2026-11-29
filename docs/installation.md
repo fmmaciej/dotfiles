@@ -1,9 +1,35 @@
 # Configuration installation
 
-Profiles are explicit package-name lists in `profiles/`. Frontends select a
-command in `scripts/dotfiles/commands/`; the shared Python 3.11+ deployment helper
-uses GNU Stow with `--no-folding` and per-file conflict checks. PowerShell queries
-native destinations and invokes that same backend through MSYS2.
+Profiles are explicit package-name lists in `profiles/`. The public entry points
+`scripts/dotfiles.sh` and `scripts/dotfiles.ps1` forward arguments to their
+platform CLIs. The shared Python 3.11+ deployment helper uses GNU Stow with
+`--no-folding` and per-file conflict checks. PowerShell queries native destinations
+and invokes that same backend through MSYS2.
+
+## Script layout
+
+```text
+scripts/
+├── dotfiles.sh                 # public Unix entry point
+├── dotfiles.ps1                # public Windows entry point
+└── dotfiles/
+    ├── core/                   # shared deployment, renderer and dependencies
+    ├── unix/
+    │   ├── cli.sh              # command routing
+    │   ├── commands/           # individual command entry points
+    │   └── lib/                # runtime and Unix tool helpers
+    ├── windows/
+    │   ├── cli.ps1             # command routing and validation
+    │   ├── bootstrap.ps1       # checkout, host and plugin setup helpers
+    │   ├── tools.ps1           # Scoop/MSYS2 tool setup
+    │   ├── deploy.ps1          # native paths and MSYS2 bridge
+    │   └── check-tools.ps1
+    ├── build/                  # linux-remote package/bootstrap generators
+    └── test.py                 # portable test runner
+```
+
+The root `bootstrap.ps1` remains the Windows setup entry point. `build/` produces
+distribution artifacts; it does not deploy a workstation profile.
 
 ## Setup versus deployment
 
@@ -11,7 +37,7 @@ Prepare the renderer explicitly in the checkout:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/dotfiles/requirements-render.txt
+.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
 ```
 
 The shell frontend selects `.venv/bin/python`, falling back to `python3` for
@@ -25,7 +51,7 @@ Install/check/uninstall commands are shown in the [README](../README.md). Help:
 ```sh
 ./scripts/dotfiles.sh --help
 ./scripts/dotfiles.sh install --help
-./scripts/dotfiles/commands/uninstall.sh --help
+./scripts/dotfiles/unix/commands/uninstall.sh --help
 ```
 
 ## Conflict protection

@@ -14,7 +14,7 @@ import unittest
 from test_shell import Fixture, REPO
 
 
-INSTALLER = REPO / "scripts/dotfiles/lib/install-flyline.sh"
+INSTALLER = REPO / "scripts/dotfiles/unix/lib/install-flyline.sh"
 
 
 class InstallerTests(Fixture):

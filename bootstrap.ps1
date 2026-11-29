@@ -66,7 +66,7 @@ try {
         $Revision = $ArchiveRevision
         Expand-Archive -LiteralPath $Archive -DestinationPath $DownloadRoot
         $Source = Join-Path $DownloadRoot $ArchiveDirectory
-        foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1')) {
+        foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1')) {
             if (-not (Test-Path -LiteralPath (Join-Path $Source $Relative) -PathType Leaf)) {
                 throw "GitHub archive is missing $Relative."
             }
@@ -88,11 +88,11 @@ try {
 
     Ensure-WindowsTools
     Ensure-CompletionPredictor
-    . (Join-Path $Source 'scripts/dotfiles/windows/dotfiles.ps1')
+    . (Join-Path $Source 'scripts/dotfiles/windows/bootstrap.ps1')
     $Repository = Ensure-DotfilesCheckout -Path $RepositoryPath -Revision $Revision
     # Existing checkouts keep their own helpers and changes; no pull/reset/stash.
     . (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
-    . (Join-Path $Repository 'scripts/dotfiles/windows/dotfiles.ps1')
+    . (Join-Path $Repository 'scripts/dotfiles/windows/bootstrap.ps1')
     $MsysRoot = Invoke-Scoop -Arguments @('prefix', 'msys2')
     Assert-DotfilesHost
     Assert-NativeSymlinks

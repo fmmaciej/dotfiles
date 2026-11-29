@@ -133,7 +133,7 @@ class LinuxRemoteTmuxTests(unittest.TestCase):
             helper.write_text('#!/bin/sh\nexec "$FIXTURE_PYTHON" -I -B "$FIXTURE_SCRIPT" '
                               '--fixture-tmux reload "$FIXTURE_SOCKET"\n')
             helper.chmod(0o700)
-            subprocess.run([sys.executable, str(ROOT / 'scripts/dotfiles/build-linux-remote.py'),
+            subprocess.run([sys.executable, str(ROOT / 'scripts/dotfiles/build/build-linux-remote.py'),
                             '--runtime-commit', '0123456789abcdef0123456789abcdef01234567',
                             '--output', str(archive_path)], cwd=work, env=env, check=True, timeout=10)
             # Extract only the archive produced in this test, never external data.

@@ -9,9 +9,9 @@ import runpy
 import stat
 import tarfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PROFILE = 'profiles/linux-remote'
-RENDERER = 'scripts/dotfiles/render-config.py'
+RENDERER = 'scripts/dotfiles/core/render-config.py'
 COLORS = 'packages/common/.config/dotfiles/colors'
 TMUX = 'config/tmux'
 THEME = 'themes/vscode-dark-modern'

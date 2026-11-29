@@ -21,7 +21,7 @@ class ApplicationTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('yazi'), 'Native macOS Yazi required')
     def test_real_yazi_expands_mac_openers_without_starting_gui_apps(self):
         import tomli_w
-        spec = importlib.util.spec_from_file_location('yazi_renderer', ROOT / 'scripts/dotfiles/render-config.py')
+        spec = importlib.util.spec_from_file_location('yazi_renderer', ROOT / 'scripts/dotfiles/core/render-config.py')
         renderer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(renderer)
         relative = '.config/yazi/yazi.toml'
@@ -107,7 +107,7 @@ class ApplicationTests(unittest.TestCase):
         shutil.copytree(ROOT / 'packages' / name, self.home, dirs_exist_ok=True)
 
     def render_colors(self, *formats):
-        spec = importlib.util.spec_from_file_location('shared_colors', ROOT / 'scripts/dotfiles/render-config.py')
+        spec = importlib.util.spec_from_file_location('shared_colors', ROOT / 'scripts/dotfiles/core/render-config.py')
         renderer = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(renderer)
         target = self.home / '.config/dotfiles'

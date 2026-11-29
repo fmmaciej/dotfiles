@@ -16,7 +16,7 @@ branch or fall back to a different revision.
 
 ```bash
 # Set RUNTIME_COMMIT to the exact compatible remote-ssh commit first.
-python3 scripts/dotfiles/build-linux-remote.py \
+python3 scripts/dotfiles/build/build-linux-remote.py \
   --runtime-commit "$RUNTIME_COMMIT" \
   --output linux-remote-config.tar.gz
 
@@ -25,7 +25,7 @@ python3 scripts/dotfiles/build-linux-remote.py \
 # paths for an offline fixture. CONFIG_SOURCE must serve the exact archive.
 CONFIG_SHA256=$(sha256sum < linux-remote-config.tar.gz)
 CONFIG_SHA256=${CONFIG_SHA256%% *}
-python3 scripts/dotfiles/generate-linux-remote-bootstrap.py \
+python3 scripts/dotfiles/build/generate-linux-remote-bootstrap.py \
   --runtime-source "$RUNTIME_SOURCE" \
   --runtime-commit "$RUNTIME_COMMIT" \
   --config-source "$CONFIG_SOURCE" \

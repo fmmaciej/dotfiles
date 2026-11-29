@@ -4,7 +4,7 @@
 
 - `bootstrap.ps1` obtains helpers and coordinates setup in PowerShell 7.
 - `scripts/dotfiles/windows/tools.ps1` installs tools with Scoop and MSYS2/pacman.
-- `scripts/dotfiles/windows/dotfiles.ps1` prepares the checkout and plugins.
+- `scripts/dotfiles/windows/bootstrap.ps1` prepares the checkout and plugins.
 - `scripts/dotfiles/windows/deploy.ps1` queries native destinations and delegates
   configuration deployment to `scripts/dotfiles.sh` and its shared backend.
 

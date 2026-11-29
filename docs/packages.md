@@ -80,7 +80,7 @@ unexpected empty directories are reported for manual resolution, not removed.
 3. Prefer native includes/modules for differences. Add `<name>-<platform>` only
    when there is a real difference; it must not claim a base-owned target file.
 4. If a format truly requires rendering, add an explicit entry to `RENDERED` in
-   `scripts/dotfiles/deploy.py`, plus renderer/deployment tests. There is no generic
+   `scripts/dotfiles/core/deploy.py`, plus renderer/deployment tests. There is no generic
    templating language or implicit suffix-based renderer discovery.
 5. Extend the relevant tool list, app docs and tests.
 

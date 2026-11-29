@@ -38,7 +38,7 @@ function New-ArchiveFixture {
     $Root = Join-Path $Fixture ([guid]::NewGuid().ToString('N'))
     $Source = Join-Path $Root $Directory
     New-Item -ItemType Directory -Path (Join-Path $Source 'scripts/dotfiles/windows') -Force | Out-Null
-    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1')) {
+    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1')) {
         if ($MissingHelper -and $Relative -eq 'scripts/dotfiles/windows/tools.ps1') { continue }
         Set-Content -LiteralPath (Join-Path $Source $Relative) -Value '# synthetic; never executed'
     }

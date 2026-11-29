@@ -97,7 +97,7 @@ function Ensure-Renderer {
 set -euo pipefail
 repo="$(cygpath -u "$1")"
 python3 -m venv "$repo/.venv"
-"$repo/.venv/bin/python" -m pip install -r "$repo/scripts/dotfiles/requirements-render.txt"
+"$repo/.venv/bin/python" -m pip install -r "$repo/scripts/dotfiles/core/requirements-render.txt"
 '@
     Invoke-Msys -MsysRoot $MsysRoot -Command $Setup -Arguments @($Repository)
 }

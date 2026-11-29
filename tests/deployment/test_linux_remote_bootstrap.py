@@ -16,7 +16,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-GENERATOR = ROOT / 'scripts/dotfiles/generate-linux-remote-bootstrap.py'
+GENERATOR = ROOT / 'scripts/dotfiles/build/generate-linux-remote-bootstrap.py'
 BASH = os.environ.get('PILOT_TEST_BASH', '/bin/bash')
 PIN = '1a23456789abcdef' * 2 + '1a234567'
 WRONG_PIN = 'b' * 40

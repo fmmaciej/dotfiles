@@ -6,7 +6,7 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('renderer', ROOT / 'scripts/dotfiles/render-config.py')
+spec = importlib.util.spec_from_file_location('renderer', ROOT / 'scripts/dotfiles/core/render-config.py')
 renderer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(renderer)
 COLOR_SOURCE = ROOT / 'packages/common/.config/dotfiles/colors/vscode-dark-modern.toml'

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class StowDiagnosticTests(unittest.TestCase):
     def test_plan_comparison_rejects_wrong_sources_missing_and_duplicate_operations(self):
-        backend = runpy.run_path(str(ROOT / 'scripts/dotfiles/deploy.py'))
+        backend = runpy.run_path(str(ROOT / 'scripts/dotfiles/core/deploy.py'))
         validate = backend['validate_simulation']
         base = Path(__file__).resolve().parent
         group = backend['Group'](base / 'package dir', 'example', base / 'active home', (Path('file'),))
@@ -368,7 +368,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_uninstall_needs_no_renderer_dependency(self):
         self.run_command('install', 'mac', '--apply')
-        (self.repo / 'scripts/dotfiles/render-config.py').unlink()
+        (self.repo / 'scripts/dotfiles/core/render-config.py').unlink()
         self.run_command('uninstall', 'mac', '--apply')
         self.assertEqual(self.links(), {})
 
@@ -493,7 +493,7 @@ class DeploymentTests(unittest.TestCase):
                     self.assertFalse(self.nu.exists())
 
     def test_missing_renderer_dependency_is_reported_without_setup(self):
-        result = subprocess.run([sys.executable, '-S', '-B', str(self.repo / 'scripts/dotfiles/deploy.py'),
+        result = subprocess.run([sys.executable, '-S', '-B', str(self.repo / 'scripts/dotfiles/core/deploy.py'),
                                  'install', '--profile', 'mac'], env=self.env, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Missing tomli-w', result.stderr)
@@ -503,7 +503,7 @@ class DeploymentTests(unittest.TestCase):
 
     def test_direct_command_script_matches_frontend_and_returns_errors(self):
         frontend = self.run_command('install', 'wsl')
-        direct = subprocess.run(['bash', str(self.repo / 'scripts/dotfiles/commands/install.sh'),
+        direct = subprocess.run(['bash', str(self.repo / 'scripts/dotfiles/unix/commands/install.sh'),
                                  '--profile', 'wsl'], env=self.env, text=True, capture_output=True)
         self.assertEqual(direct.returncode, frontend.returncode)
         self.assertEqual(direct.stdout, frontend.stdout)

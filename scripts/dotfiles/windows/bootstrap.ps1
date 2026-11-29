@@ -21,7 +21,7 @@ function Ensure-DotfilesCheckout {
             throw 'Checkout and downloaded bootstrap revisions differ. Review/update the checkout manually, then run its local bootstrap.ps1. No pull/reset/stash was performed.'
         }
     }
-    foreach ($Required in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1', 'packages/psmux/.tmux.conf')) {
+    foreach ($Required in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1', 'packages/psmux/.tmux.conf')) {
         if (-not (Test-Path -LiteralPath (Join-Path $Path $Required))) {
             throw "Checkout is not the prepared Windows layout: missing $Required"
         }

@@ -13,7 +13,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = ROOT / 'packages'
 GENERATED = ROOT / '.generated'
 RENDERED = {'atuin': '.config/atuin/config.toml', 'yazi': '.config/yazi/yazi.toml'}
@@ -86,7 +86,7 @@ def files(directory):
 
 
 def load_renderer():
-    spec = importlib.util.spec_from_file_location('dotfiles_render', ROOT / 'scripts/dotfiles/render-config.py')
+    spec = importlib.util.spec_from_file_location('dotfiles_render', ROOT / 'scripts/dotfiles/core/render-config.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -648,14 +648,14 @@ def main():
                 print(f'{"OK     " if found else "MISSING"} {program}')
                 missing |= not bool(found)
             return int(missing)
-        return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/lib/check-tools-{args.profile}.sh')])
+        return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/unix/lib/check-tools-{args.profile}.sh')])
     if args.command == 'install-flyline':
         if args.profile != 'wsl':
             raise ValueError('install-flyline is only supported for the wsl profile.')
         if not args.apply:
             print('Would install the checksum-pinned Flyline release. Preview only; no download. Use --apply.')
             return 0
-        command = ['bash', str(ROOT / 'scripts/dotfiles/lib/install-flyline.sh')]
+        command = ['bash', str(ROOT / 'scripts/dotfiles/unix/lib/install-flyline.sh')]
         if args.archive:
             command.append(str(args.archive))
         return subprocess.call(command)

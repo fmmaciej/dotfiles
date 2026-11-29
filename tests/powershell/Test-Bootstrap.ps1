@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
-. (Join-Path $Repository 'scripts/dotfiles/windows/dotfiles.ps1')
+. (Join-Path $Repository 'scripts/dotfiles/windows/bootstrap.ps1')
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -96,7 +96,7 @@ try {
 
     $Checkout = Join-Path $Fixture 'checkout with spaces'
     New-Item -ItemType Directory -Path (Join-Path $Checkout '.git') -Force | Out-Null
-    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/dotfiles.ps1', 'packages/psmux/.tmux.conf')) {
+    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1', 'packages/psmux/.tmux.conf')) {
         $File = Join-Path $Checkout $Relative
         New-Item -ItemType Directory -Path (Split-Path -Parent $File) -Force | Out-Null
         Set-Content -LiteralPath $File -Value '# synthetic'
