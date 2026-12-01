@@ -1,5 +1,9 @@
 # Configuration installation
 
+This page covers the macOS, WSL and native Windows Stow profiles. For
+installation directly from Git on a Linux host, see
+[Quick start: Linux remote](../README.md#quick-start-linux-remote).
+
 Profiles are explicit package-name lists in `profiles/`. The public entry points
 `scripts/dotfiles.sh` and `scripts/dotfiles.ps1` forward arguments to their
 platform CLIs. The shared Python 3.11+ deployment helper uses GNU Stow with
@@ -24,12 +28,10 @@ scripts/
     │   ├── tools.ps1           # Scoop/MSYS2 tool setup
     │   ├── deploy.ps1          # native paths and MSYS2 bridge
     │   └── check-tools.ps1
-    ├── build/                  # linux-remote package/bootstrap generators
     └── test.py                 # portable test runner
 ```
 
-The root `bootstrap.ps1` remains the Windows setup entry point. `build/` produces
-distribution artifacts; it does not deploy a workstation profile.
+The root `bootstrap.ps1` remains the Windows setup entry point.
 
 ## Setup versus deployment
 
@@ -151,5 +153,4 @@ node --test tests/opencode/*.test.mjs
 
 Native/mock PowerShell checks live in `tests/powershell/Test-*.ps1`; execute each in
 a separate `pwsh -NoProfile -File` process. Portable tests use disposable HOME and
-checkout copies; they never deploy into the active HOME. Platform limitations are
-recorded in [verification results](dotfiles-next-verification.md).
+checkout copies; they never deploy into the active HOME.

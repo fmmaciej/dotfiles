@@ -33,7 +33,12 @@ class LayoutTests(unittest.TestCase):
         self.assertTrue((ROOT / 'packages/opencode/.config/opencode/plugins/personal-ui/vendor/LICENSE').is_file())
 
     def test_local_markdown_links_resolve(self):
-        for path in [ROOT / 'README.md', *(ROOT / 'docs').rglob('*.md')]:
+        tracked = subprocess.check_output(
+            ['git', 'ls-files', '-z', '--', 'README.md', 'docs'], cwd=ROOT, text=True)
+        for name in tracked.split('\0'):
+            path = ROOT / name
+            if path.suffix != '.md':
+                continue
             for target in re.findall(r'\]\(([^)]+)\)', path.read_text()):
                 if '://' not in target and not target.startswith('#'):
                     self.assertTrue((path.parent / target.split('#', 1)[0]).exists(), (path, target))

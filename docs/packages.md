@@ -4,6 +4,11 @@
 Blank lines and `#` comments are allowed. Duplicate/missing packages, wrong-platform
 overlays, missing bases, file collisions and simultaneous GNU tmux/psmux are errors.
 
+`profiles/linux-remote` selects the package directories in the sparse checkout
+for the Git-based [Linux remote setup](../README.md#quick-start-linux-remote).
+The shell uses the Starship and tmux configuration when those packages are
+selected.
+
 ## Native composition
 
 Each package mirrors HOME. Shared packages own common files, and

@@ -1,4 +1,4 @@
-source-file ~/.tmux/themes/vscode-dark-modern/styles.tmux
+source-file "$DOTFILES_TMUX_HOME/.tmux/themes/vscode-dark-modern/styles.tmux"
 
 # kolor w treści paska:
 set -g status-left  "#[fg=#{@dimfg},bold] #S #[default]"

@@ -13,7 +13,7 @@ class ScriptEntrypointTests(unittest.TestCase):
     def test_responsibilities_have_separate_directories(self):
         directory = ROOT / 'scripts/dotfiles'
         self.assertEqual({p.name for p in directory.iterdir() if p.is_file()}, {'test.py'})
-        for name in ('core', 'unix', 'windows', 'build'):
+        for name in ('core', 'unix', 'windows'):
             self.assertTrue((directory / name).is_dir(), name)
         self.assertFalse((directory / 'windows/dotfiles.ps1').exists())
 

@@ -15,8 +15,14 @@
   - Windows x64
   - Native symlink permissions (e.g. Developer Mode)
   - Non-admin bootstrap; sets up PowerShell 7 and MSYS2
+- **Linux remote**
+  - Bash, Git, curl and standard Linux utilities (`tar`, `gzip` and a SHA-256
+    utility for the Starship download)
+  - Symbolic link support and a writable home directory
+  - tmux on the host if you want to use it; no Python or GNU Stow required
 
-Python and Stow are needed for deployment, not application startup.
+For the Stow profiles, Python and Stow are needed for deployment, not
+application startup.
 
 ## Applications
 
@@ -52,10 +58,10 @@ only differences. Edit sources in `packages/`.
 profile does not provide it, not that the application is unavailable.
 `+ (tool only)` means the tool is installable without a bundled configuration.
 
-`linux-remote` shows what [remote-ssh](https://github.com/fmmaciej/remote-ssh)
-provides today, not a selectable dotfiles profile yet. The planned variant
-will share dotfiles configuration, retain additional remote helpers, and use
-its own bootstrap without requiring Python or GNU Stow. See the
+The `linux-remote` bootstrap installs
+[remote-ssh](https://github.com/fmmaciej/remote-ssh) and Starship, and uses the
+Starship and tmux settings from the `dotfiles` checkout. The `linux-remote`
+column also shows optional tools available through `remote-ssh`. See the
 [remote-ssh tool profiles](https://github.com/fmmaciej/remote-ssh/blob/main/docs/install.md#local-install)
 for additional standalone tools.
 
@@ -143,6 +149,37 @@ See [Windows bootstrap](docs/packages/bootstrap.md), including the download-only
 & 'C:\path\to\dotfiles-next\bootstrap.ps1' -RepositoryPath 'C:\path\to\dotfiles-next'
 ```
 
+## Quick start: Linux remote
+
+On the target Linux host, download the bootstrap once the `dotfiles-next`
+branches of both repositories are available on GitHub:
+
+```sh
+curl -fsSLo bootstrap-linux-remote.sh \
+  https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux-remote.sh
+bash ./bootstrap-linux-remote.sh          # preview
+bash ./bootstrap-linux-remote.sh --apply
+"$HOME/.local/bin/remote-ssh" shell
+```
+
+The bootstrap clones tracked branches into `~/.local/share/dotfiles/` and
+`~/.local/share/remote-ssh/`. `profiles/linux-remote` selects which package
+directories are checked out in dotfiles: currently `common`, `starship` and
+`tmux`. Git fetches the selected file contents on demand. The shell uses the
+Starship and tmux configuration from that checkout when the profile selects
+each package. tmux uses the default styles when no shared colors have been
+deployed.
+
+Run `remote-ssh update` to update both checkouts, reapply the package list in
+`profiles/linux-remote` and update the managed tools. The dotfiles update
+requires a clean checkout and a fast-forward from its upstream. Reapply the
+bootstrap to narrow a clean, matching full checkout from an earlier install.
+If narrowing would remove ignored local files, it stops and reports their
+directory.
+
+For local development or forks, set `DOTFILES_REPO_URL`, `DOTFILES_BRANCH`,
+`REMOTE_SSH_REPO_URL` and `REMOTE_SSH_BRANCH` before applying the bootstrap.
+
 ## Everyday commands
 
 ```sh
@@ -175,6 +212,4 @@ profile per HOME. Existing links into old layouts also count as conflicts.
 Edits to ordinary linked files are visible immediately after application reload.
 After editing Yazi/Atuin inputs, rerun `install --apply` to render their results.
 
-See [installation](docs/installation.md), [packages and overlays](docs/packages.md),
-[implementation plan](docs/dotfiles-next-plan.md), and
-[verification results](docs/dotfiles-next-verification.md).
+See [installation](docs/installation.md) and [packages and overlays](docs/packages.md).
