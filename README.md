@@ -16,8 +16,8 @@
   - Native symlink permissions (e.g. Developer Mode)
   - Non-admin bootstrap; sets up PowerShell 7 and MSYS2
 - **Linux remote**
-  - Bash, Git, curl and standard Linux utilities (`tar`, `gzip` and a SHA-256
-    utility for the Starship download)
+  - Bash, Git, curl, `tar`, `gzip` and a SHA-256 utility for the tool downloads.
+    Skim also needs `xz` (`xz-utils` on Debian).
   - Symbolic link support and a writable home directory
   - tmux on the host if you want to use it; no Python or GNU Stow required
 
@@ -59,8 +59,9 @@ profile does not provide it, not that the application is unavailable.
 `+ (tool only)` means the tool is installable without a bundled configuration.
 
 The `linux-remote` bootstrap installs
-[remote-ssh](https://github.com/fmmaciej/remote-ssh) and Starship. Its session uses
-the selected application settings from the `dotfiles` checkout. The `linux-remote`
+[remote-ssh](https://github.com/fmmaciej/remote-ssh), Starship, `fd`, `sd`, `sk`,
+`rg`, `eza`, `zoxide` and `bat` where supported. Its session uses the selected
+application settings from the `dotfiles` checkout. The `linux-remote`
 column also shows optional tools available through `remote-ssh`. See the
 [remote-ssh tool profiles](https://github.com/fmmaciej/remote-ssh/blob/main/docs/install.md#local-install)
 for additional standalone tools.
@@ -164,8 +165,9 @@ bash ./bootstrap-linux-remote.sh --apply
 
 The bootstrap clones tracked branches into `~/.local/share/dotfiles/` and
 `~/.local/share/remote-ssh/`. `profiles/linux-remote` selects the package
-directories fetched by Git. The bootstrap installs Starship; install the
-additional applications when you need them:
+directories fetched by Git. To add the default tools to an existing
+installation, rerun the bootstrap with `--apply`. Install extra applications
+when you need them:
 
 ```sh
 "$HOME/.local/bin/remote-ssh" install atuin nu yazi

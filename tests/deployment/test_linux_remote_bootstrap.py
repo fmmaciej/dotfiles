@@ -55,6 +55,7 @@ class BootstrapTests(unittest.TestCase):
     def test_preview_works_without_origins_or_writes(self):
         result = self.bootstrap()
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Install starship fd sd sk rg eza zoxide bat with remote-ssh', result.stdout)
         self.assertIn('Preview only.', result.stdout)
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -111,7 +112,7 @@ class BootstrapTests(unittest.TestCase):
             f'REMOTE_SSH_DOTFILES_DIR="{share / "dotfiles"}"',
         ])
         self.assertEqual((self.home / 'install.log').read_text().splitlines(),
-                         ['install --yes starship'] * 2)
+                         ['install --yes starship fd sd sk rg eza zoxide bat'] * 2)
 
     def test_foreign_checkout_is_preserved(self):
         directory = self.home / '.local/share/dotfiles'

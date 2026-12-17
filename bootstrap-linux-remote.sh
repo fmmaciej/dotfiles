@@ -5,6 +5,7 @@ dotfiles_url="${DOTFILES_REPO_URL:-https://github.com/fmmaciej/dotfiles.git}"
 dotfiles_branch="${DOTFILES_BRANCH:-dotfiles-next}"
 remote_ssh_url="${REMOTE_SSH_REPO_URL:-https://github.com/fmmaciej/remote-ssh.git}"
 remote_ssh_branch="${REMOTE_SSH_BRANCH:-dotfiles-next}"
+tools=(starship fd sd sk rg eza zoxide bat)
 
 usage() {
   printf 'Usage: bash bootstrap-linux-remote.sh [--apply]\n'
@@ -55,7 +56,7 @@ if [[ -L "$config" || ( -e "$config" && ( ! -f "$config" || ! -r "$config" ) ) ]
   fail "Expected a readable ordinary configuration file at $config."
 fi
 printf 'Check out only the packages selected by profiles/linux-remote\n'
-printf 'Install Starship with remote-ssh and configure %s\n' "$config"
+printf 'Install %s with remote-ssh and configure %s\n' "${tools[*]}" "$config"
 if (( ! apply )); then
   printf 'Preview only. Use --apply to install.\n'
   exit 0
@@ -101,7 +102,7 @@ while IFS= read -r path; do paths+=("$path"); done <<< "$scope"
 remote_ssh_dotfiles_sparse_safe "$dotfiles_dir" "${paths[@]}"
 git -C "$dotfiles_dir" sparse-checkout set --cone -- "${paths[@]}"
 
-"$remote_ssh_dir/bin/remote-ssh" install --yes starship
+"$remote_ssh_dir/bin/remote-ssh" install --yes "${tools[@]}"
 if (( write_setting )); then
   mkdir -p -- "$config_dir"
   history_setting=''
