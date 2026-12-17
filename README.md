@@ -35,14 +35,14 @@ only differences. Edit sources in `packages/`.
 | [Zsh](https://zsh.sourceforge.io/) / [Oh My Zsh](https://ohmyz.sh/) | + | - | - | - |
 | [Bash](https://www.gnu.org/software/bash/) / [Flyline](https://github.com/fmmaciej/flyline) | - | + | - | + (Flyline optional) |
 | [PowerShell 7](https://github.com/PowerShell/PowerShell) / [PSReadLine](https://github.com/PowerShell/PSReadLine) / [CompletionPredictor](https://github.com/PowerShell/CompletionPredictor) | - | - | + | - |
-| [Nushell](https://www.nushell.sh/) | - | - | + | + (tool only) |
+| [Nushell](https://www.nushell.sh/) | - | - | + | + |
 | [fzf](https://github.com/junegunn/fzf) | + | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) | + ([skim](https://github.com/skim-rs/skim)) |
 | [WezTerm](https://wezterm.org/) | + | - | + | - |
 | [GNU tmux](https://github.com/tmux/tmux) | + | + | + ([psmux](https://github.com/psmux/psmux)) | + (config only) |
 | [Zellij](https://zellij.dev/) | - | - | - | + (tool only) |
 | [Vim](https://www.vim.org/) | + | + | + | + (config only) |
 | [Neovim](https://neovim.io/) | - | - | - | + (tool only) |
-| [Yazi](https://yazi-rs.github.io/) | + | + | + | + (tool only) |
+| [Yazi](https://yazi-rs.github.io/) | + | + | + | + |
 | [Atuin](https://atuin.sh/) | - | + | + | + |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | - | + | - | + |
 | [Starship](https://starship.rs/) | - | + | + | + |
@@ -59,8 +59,8 @@ profile does not provide it, not that the application is unavailable.
 `+ (tool only)` means the tool is installable without a bundled configuration.
 
 The `linux-remote` bootstrap installs
-[remote-ssh](https://github.com/fmmaciej/remote-ssh) and Starship, and uses the
-Starship and tmux settings from the `dotfiles` checkout. The `linux-remote`
+[remote-ssh](https://github.com/fmmaciej/remote-ssh) and Starship. Its session uses
+the selected application settings from the `dotfiles` checkout. The `linux-remote`
 column also shows optional tools available through `remote-ssh`. See the
 [remote-ssh tool profiles](https://github.com/fmmaciej/remote-ssh/blob/main/docs/install.md#local-install)
 for additional standalone tools.
@@ -163,12 +163,32 @@ bash ./bootstrap-linux-remote.sh --apply
 ```
 
 The bootstrap clones tracked branches into `~/.local/share/dotfiles/` and
-`~/.local/share/remote-ssh/`. `profiles/linux-remote` selects which package
-directories are checked out in dotfiles: currently `common`, `starship` and
-`tmux`. Git fetches the selected file contents on demand. The shell uses the
-Starship and tmux configuration from that checkout when the profile selects
-each package. tmux uses the default styles when no shared colors have been
-deployed.
+`~/.local/share/remote-ssh/`. `profiles/linux-remote` selects the package
+directories fetched by Git. The bootstrap installs Starship; install the
+additional applications when you need them:
+
+```sh
+"$HOME/.local/bin/remote-ssh" install atuin nu yazi
+"$HOME/.local/bin/remote-ssh" shell
+```
+
+Yazi's archive requires `unzip`. Vim and GNU tmux are provided by the host;
+the remote session uses their dotfiles settings without linking them into the
+regular home configuration. Vim plugins are installed only when requested in
+Vim with `:PlugInstall`. Bash is still the session entry point; run `nu` inside
+it to enter Nushell with the profile settings.
+
+New installs use isolated Atuin history under
+`${XDG_DATA_HOME:-$HOME/.local/share}/remote-ssh/atuin/data`, without importing
+ordinary shell history. When Atuin is active, Bash and Nushell use that same
+database. Existing installs retain their history policy. To switch an existing
+install, set `REMOTE_SSH_ATUIN_HISTORY=isolated` in the remote-ssh configuration
+and open a fresh session; this does not migrate the old database.
+
+Flyline is installed separately with `remote-ssh install flyline`. The Linux
+build uses x86-64, glibc 2.39+ and Bash 5.3. When installed on a compatible
+host, the profile activates it for a suitable terminal; otherwise Bash uses
+Readline. Set `REMOTE_SSH_ENABLE_FLYLINE=0` to keep Readline on a compatible host.
 
 Run `remote-ssh update` to update both checkouts, reapply the package list in
 `profiles/linux-remote` and update the managed tools. The dotfiles update

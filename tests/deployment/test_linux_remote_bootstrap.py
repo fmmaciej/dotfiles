@@ -59,22 +59,22 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(list(self.home.iterdir()), [])
 
     def test_apply_tracks_origins_and_reuses_configuration(self):
+        profile = (ROOT / 'profiles/linux-remote').read_text()
         self.origin('dotfiles-origin', {
-            'profiles/linux-remote': 'common\nstarship\ntmux\n',
-            'packages/common/.editorconfig': 'root = true\n',
-            'packages/starship/.config/starship.toml': 'add_newline = false\n',
-            'packages/tmux/.tmux.conf': 'set -g prefix C-a\n',
+            'profiles/linux-remote': profile,
+            **{f'packages/{package}/fixture': package for package in profile.splitlines()},
             'packages/windows-only/settings': 'not part of the Linux profile\n',
         })
         self.origin('remote-ssh-origin', {
             'bin/remote-ssh': '#!/usr/bin/env bash\n'
             'printf "%s\\n" "$*" >> "$HOME/install.log"\n',
             'shell/config.lib.sh': 'remote_ssh_config_key_allowed() {\n'
-            '    [[ "$1" == REMOTE_SSH_DOTFILES_DIR ]]\n'
+            '    [[ "$1" == REMOTE_SSH_DOTFILES_DIR || "$1" == REMOTE_SSH_ATUIN_HISTORY ]]\n'
             '}\n'
             'remote_ssh_config_file_value_raw() {\n'
             '    local file="$XDG_CONFIG_HOME/remote-ssh/config" value\n'
-            '    value="$(sed -n \'s/^REMOTE_SSH_DOTFILES_DIR="\\(.*\\)"$/\\1/p\' "$file")"\n'
+            '    value="$(sed -n "s/^$1=//p" "$file")"\n'
+            '    value="${value#\\"}"; value="${value%\\"}"\n'
             '    [[ -n "$value" ]] && printf "%s\\n" "$value"\n'
             '}\n',
             'lib/dotfiles-profile.sh': 'remote_ssh_dotfiles_profile_paths_at() {\n'
@@ -94,7 +94,10 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(self.git(dotfiles, 'config', 'remote.origin.partialclonefilter'),
                          'blob:none')
         self.assertEqual(self.git(dotfiles, 'sparse-checkout', 'list').splitlines(),
-                         ['packages/common', 'packages/starship', 'packages/tmux', 'profiles'])
+                          sorted([f'packages/{package}' for package in profile.splitlines()] + ['profiles']))
+        self.assertIn('REMOTE_SSH_ATUIN_HISTORY=isolated', self.config.read_text().splitlines())
+        # An older install already has the checkout setting but no Atuin policy.
+        self.config.write_text(self.config.read_text().replace('REMOTE_SSH_ATUIN_HISTORY=isolated\n', ''))
         self.git(dotfiles, 'sparse-checkout', 'disable')
         self.assertTrue(excluded.is_dir())
         result = self.bootstrap('--apply')

@@ -136,6 +136,19 @@ class ApplicationTests(unittest.TestCase):
             self.assertIn('strftime', lines[4])
             self.assertEqual(lines[5], 'nerdtree,vim-airline,vim-airline-themes,vim-code-dark,vim-surround')
 
+    @unittest.skipUnless(shutil.which('vim'), 'Vim required')
+    def test_linux_remote_vim_uses_profile_settings_without_ordinary_plugins(self):
+        plugin = self.home / '.vim/plugin/ordinary.vim'
+        plugin.parent.mkdir(parents=True)
+        plugin.write_text('cquit 57\n')
+        result = subprocess.run(
+            ['vim', '-n', '-i', 'NONE', '-es', '--cmd', 'let g:dotfiles_vim_remote = 1',
+             '-u', str(ROOT / 'packages/vim/.vimrc'),
+             '-c', 'if &encoding !=# "utf-8" || !&number | cquit | endif', '-c', 'qa!'],
+            env=self.env | {'LC_ALL': 'C'}, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     @unittest.skipUnless(shutil.which('lua'), 'Lua required')
     def test_wezterm_platforms_keep_fonts_launchers_keys_and_focus_decorations(self):
         self.package('wezterm')

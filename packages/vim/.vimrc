@@ -1,24 +1,37 @@
 " --- ~/.vimrc ---
 
 " VimPlug bootstrap
-if has('nvim')
+let s:remote = get(g:, 'dotfiles_vim_remote', 0)
+if s:remote
+  set encoding=utf-8
+  for s:ordinary_path in [expand('~/.vim'), expand('~/.vim/after')]
+    execute 'set runtimepath-=' . fnameescape(s:ordinary_path)
+    execute 'set packpath-=' . fnameescape(s:ordinary_path)
+  endfor
+  let s:runtime_dir = fnamemodify(resolve(expand('<sfile>:p')), ':h') . '/.vim'
+  let s:data_dir = empty($XDG_DATA_HOME) ? expand('~/.local/share') : $XDG_DATA_HOME
+  let s:vim_dir = s:data_dir . '/remote-ssh/vim'
+elseif has('nvim')
   let s:vim_dir = stdpath('data') . '/site'
 else
   let s:vim_dir = expand('~/.vim')
 endif
 let g:dotfiles_vim_dir = s:vim_dir
-if filereadable(expand('~/.config/vim/platform.vim'))
+if !s:remote && filereadable(expand('~/.config/vim/platform.vim'))
   source ~/.config/vim/platform.vim
 endif
 let s:vim_dir = g:dotfiles_vim_dir
+if !s:remote
+  let s:runtime_dir = s:vim_dir
+endif
 
-let s:plug_file = s:vim_dir . '/autoload/plug.vim'
+let s:plug_file = s:runtime_dir . '/autoload/plug.vim'
 let s:plugged_dir = s:vim_dir . '/plugged'
 
-execute 'set runtimepath^=' . fnameescape(s:vim_dir)
-execute 'set runtimepath+=' . fnameescape(s:vim_dir . '/after')
+execute 'set runtimepath^=' . fnameescape(s:runtime_dir)
+execute 'set runtimepath+=' . fnameescape(s:runtime_dir . '/after')
 
-if empty(glob(s:plug_file))
+if !s:remote && empty(glob(s:plug_file))
   silent execute '!curl -fLo ' . shellescape(s:plug_file) . ' --create-dirs https://raw.githubusercontent.com/junegunn/vim-plug/master/plug.vim'
   autocmd VimEnter * PlugInstall --sync | source $MYVIMRC
 endif

@@ -104,6 +104,11 @@ git -C "$dotfiles_dir" sparse-checkout set --cone -- "${paths[@]}"
 "$remote_ssh_dir/bin/remote-ssh" install --yes starship
 if (( write_setting )); then
   mkdir -p -- "$config_dir"
-  printf '\nREMOTE_SSH_DOTFILES_DIR="%s"\n' "$dotfiles_dir" >> "$config"
+  history_setting=''
+  if remote_ssh_config_key_allowed REMOTE_SSH_ATUIN_HISTORY &&
+    ! remote_ssh_config_file_value_raw REMOTE_SSH_ATUIN_HISTORY >/dev/null; then
+    history_setting=$'REMOTE_SSH_ATUIN_HISTORY=isolated\n'
+  fi
+  printf '\nREMOTE_SSH_DOTFILES_DIR="%s"\n%s' "$dotfiles_dir" "$history_setting" >> "$config"
 fi
 printf '\nStart: %s shell\n' "${INSTALL_BIN_DIR:-$HOME/.local/bin}/remote-ssh"
