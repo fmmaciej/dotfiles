@@ -1,9 +1,2 @@
-filter_mode = "global"
-search_mode = "fuzzy"
+# A smaller picker on the WSL terminal.
 inline_height = 20
-style = "compact"
-max_preview_height = 3
-show_help = false
-show_preview = true
-show_tabs = false
-exit_mode = "return-original"

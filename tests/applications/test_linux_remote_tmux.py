@@ -24,6 +24,11 @@ class LinuxRemoteTmuxTests(unittest.TestCase):
                 with self.subTest(remote=remote):
                     home = root / ('remote-home' if remote else 'native-home')
                     home.mkdir()
+                    palette = home / '.config/dotfiles/colors.tmux'
+                    palette.parent.mkdir(parents=True)
+                    colors = ''.join(f'set -g @{key} "#010203"\n' for key in
+                                     ('fg', 'bg', 'dimfg', 'active_fg', 'accent', 'border', 'surface'))
+                    palette.write_text(colors + 'set -g @ordinary_home_loaded startup\n')
                     source = root / 'checkout with spaces' if remote else home
                     shutil.copytree(ROOT / 'packages/tmux', source, dirs_exist_ok=True)
                     env = os.environ | {'HOME': str(home), 'SHELL': '/bin/sh'}
@@ -48,5 +53,14 @@ class LinuxRemoteTmuxTests(unittest.TestCase):
                             [*tmux, 'show-options', '-gv', 'default-command'],
                             env=env, text=True)
                         self.assertEqual('REMOTE_SSH_TMUX_SHELL' in default_command, remote)
+                        for phase in ('startup', 'reload'):
+                            if phase == 'reload':
+                                palette.write_text(colors + 'set -g @ordinary_home_loaded reload\n')
+                                subprocess.run([*tmux, 'source-file', str(source / '.tmux.conf')],
+                                               env=env, check=True, capture_output=True)
+                            marker = subprocess.check_output(
+                                [*tmux, 'show-options', '-gqv', '@ordinary_home_loaded'],
+                                env=env, text=True).strip()
+                            self.assertEqual(marker, '' if remote else phase)
                     finally:
                         subprocess.run([*tmux, 'kill-server'], env=env, capture_output=True)

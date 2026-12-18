@@ -70,7 +70,9 @@ set numberwidth=4
 set scrolloff=8
 set linebreak
 set showbreak=↪\
-set textwidth=100
+if !s:remote
+  set textwidth=100
+endif
 set showmatch
 set mouse=a
 
@@ -108,8 +110,15 @@ endif
 set pastetoggle=<F2>
 
 " Timeouty dla ESC
-set ttimeout
-set ttimeoutlen=10
+if s:remote
+  set nomodeline
+  set tabstop=4
+  set colorcolumn=100
+  set list
+else
+  set ttimeout
+  set ttimeoutlen=10
+endif
 
 " Znaki niewidoczne
 set listchars=tab:»\ ,trail:·,extends:>,precedes:<,space:·

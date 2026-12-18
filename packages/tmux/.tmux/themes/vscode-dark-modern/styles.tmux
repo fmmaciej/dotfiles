@@ -1,4 +1,5 @@
-# Keep the native defaults if shared colors have not been deployed.
+# Remote sessions use the package defaults, never a palette from ordinary HOME.
+%if "#{==:#{REMOTE_SSH_TMUX_SHELL},}"
 if-shell 'test -r "$HOME/.config/dotfiles/colors.tmux"' {
     source-file ~/.config/dotfiles/colors.tmux
     set -gF status-style "fg=#{@fg},bg=#{@bg}"
@@ -10,3 +11,4 @@ if-shell 'test -r "$HOME/.config/dotfiles/colors.tmux"' {
     set -gF mode-style "fg=#{@fg},bg=#{@surface}"
     set -gF clock-mode-colour "#{@accent}"
 }
+%endif
