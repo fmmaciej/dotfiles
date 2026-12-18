@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -63,14 +64,31 @@ class DeploymentTests(unittest.TestCase):
         }
 
     def run_command(self, command='install', profile='mac', *options, success=True, env=None):
+        context = (env or self.env).copy()
+        if profile == 'windows':
+            context['DOTFILES_WINDOWS_ADAPTER'] = 'msys2'
         result = subprocess.run(['bash', str(self.repo / 'scripts/dotfiles.sh'), command,
-                                 '--profile', profile, *options], env=env or self.env,
+                                 '--profile', profile, *options], env=context,
                                 text=True, capture_output=True, timeout=30)
         if success:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         else:
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
+
+    def test_public_unix_rejects_windows_even_with_target_variables(self):
+        for action in ('install', 'uninstall', 'check-tools'):
+            with self.subTest(action=action):
+                result = subprocess.run(
+                    [self.repo / 'scripts/dotfiles.sh', action, '--profile', 'windows'],
+                    env=self.env, text=True, capture_output=True, timeout=10,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn('--profile', result.stderr)
+                self.assertIn('windows', result.stderr)
+                self.assertEqual(result.stdout, '')
+                self.assertEqual(self.links(), {})
+                self.assertFalse((self.repo / '.generated').exists())
 
     def links(self):
         return {str(p.relative_to(self.root)): os.readlink(p) for p in self.root.rglob('*') if p.is_symlink()}
@@ -83,8 +101,14 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(planned, actual)
 
     def test_all_profiles_install_repeat_uninstall_and_preserve_runtime(self):
-        for profile in ('mac', 'wsl', 'windows'):
+        vimrc = self.repo / 'packages/vim/.vimrc'
+        with vimrc.open('a') as stream:
+            stream.write('\nnnoremap <F8> :echo "shared fixture"<CR>\n')
+        (self.repo / 'packages/atuin-wsl/.config/atuin/config.toml').write_text('inline_height = 37\n')
+        for profile in ('mac', 'wsl', 'linux', 'windows'):
             with self.subTest(profile=profile):
+                self.home = self.root / f'home for {profile}'
+                self.env['HOME'] = str(self.home)
                 runtime = self.home / '.local/share/atuin/history.db'
                 runtime.parent.mkdir(parents=True, exist_ok=True)
                 runtime.write_text('synthetic history, never imported')
@@ -98,11 +122,22 @@ class DeploymentTests(unittest.TestCase):
                 first = self.links()
                 self.assert_plan_matches_owned_links(preview.stdout, 'LINK')
                 self.assertTrue(first)
+                self.assertIn('shared fixture', (self.home / '.vimrc').read_text())
+                self.assertEqual((self.home / '.config/vim/platform.vim').exists(), profile == 'windows')
+                if profile in ('wsl', 'linux'):
+                    settings = tomllib.loads((self.home / '.config/atuin/config.toml').read_text())
+                    self.assertEqual(settings.get('inline_height') == 37, profile == 'wsl')
                 self.assertTrue((self.home / '.config/yazi/yazi.toml').is_symlink())
-                self.assertTrue((self.home / '.config/opencode/plugins/personal-ui/vendor/LICENSE').is_symlink())
+                opencode = self.home / '.config/opencode/plugins/personal-ui/vendor/LICENSE'
+                self.assertEqual(opencode.is_symlink(), profile != 'linux')
+                self.assertEqual((self.home / '.local/bin/wsl-open').is_symlink(), profile == 'wsl')
+                if profile == 'linux':
+                    self.assertTrue((self.home / '.bashrc').is_symlink())
+                    self.assertFalse((self.home / '.tmux/platform.conf').exists())
                 expected_colors = {
                     'mac': {'colors.lua', 'colors.tmux'},
                     'wsl': {'colors.tmux'},
+                    'linux': {'colors.lua', 'colors.tmux'},
                     'windows': {'colors.lua', 'colors.json'},
                 }[profile]
                 self.assertEqual({path.name for path in (self.home / '.config/dotfiles').glob('colors.*')},
@@ -128,9 +163,43 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(self.links(), {})
                 self.assertTrue((self.repo / '.generated' / profile / 'yazi/.config/yazi/yazi.toml').is_file())
                 for name in expected_colors:
-                    self.assertTrue((self.repo / '.generated' / profile / 'colors/.config/dotfiles' / name).is_file())
+                    group = 'colors-wezterm' if (profile, name) == ('linux', 'colors.lua') else 'colors'
+                    self.assertTrue((self.repo / '.generated' / profile / group / '.config/dotfiles' / name).is_file())
                 self.assertEqual(runtime.read_text(), 'synthetic history, never imported')
                 self.assertEqual(preferences.read_text(), 'synthetic server settings')
+
+    def test_linux_upgrade_keeps_installed_links(self):
+        profile = self.repo / 'profiles/linux'
+        current = profile.read_text()
+        profile.write_text('common\nbash\nvim\ntmux\nstarship\natuin\nyazi\n')
+        self.run_command('install', 'linux', '--apply')
+        old = self.links()
+        profile.write_text(current)
+        preview = self.run_command('install', 'linux')
+        self.assertIn('colors.lua', preview.stdout)
+        self.assertEqual(self.links(), old)
+        self.run_command('install', 'linux', '--apply')
+        self.assertLess(old.items(), self.links().items())
+        for path in ('.wezterm.lua', '.config/dotfiles/colors.lua', '.config/bash/flyline.bash',
+                     '.config/navi/cheats/docker.cheat'):
+            self.assertTrue((self.home / path).is_symlink(), path)
+        subprocess.run(['git', 'init', '-q', '--template=', str(self.repo)], check=True, env=self.env)
+        result = subprocess.run(
+            ['bash', '--noprofile', '--norc', '-ic', 'source ~/.bashrc; dot status --short -- profiles/linux'],
+            cwd=self.home, env=self.env | {'PATH': '/usr/bin:/bin'}, text=True, capture_output=True,
+        )
+        self.assertEqual(result.stdout.strip(), '?? profiles/linux', result.stderr)
+
+    def test_linux_reports_existing_bashrc_without_publishing(self):
+        bashrc = self.home / '.bashrc'
+        bashrc.write_text('# existing Bash settings\n')
+        for mode in ('--dry-run', '--apply'):
+            with self.subTest(mode=mode):
+                result = self.run_command('install', 'linux', mode, success=False)
+                self.assertIn(str(bashrc), result.stderr)
+                self.assertEqual(bashrc.read_text(), '# existing Bash settings\n')
+                self.assertEqual(self.links(), {})
+                self.assertFalse((self.repo / '.generated/linux').exists())
 
     def test_color_set_changes_only_on_apply_and_invalid_selection_changes_nothing(self):
         catalog = self.repo / 'packages/common/.config/dotfiles/colors'
@@ -401,7 +470,10 @@ class DeploymentTests(unittest.TestCase):
 
     def test_invalid_profile_packages_and_overlay_rules(self):
         profile = self.repo / 'profiles/mac'
-        for content in ['common\ncommon\n', 'missing\n', '../common\n',
+        for name in ('tmux-linux', 'tmux-linux-remote'):
+            (self.repo / 'packages' / name).mkdir()
+        for content in ['', 'common\ncommon\n', 'missing\n', '../common\n',
+                        'tmux\ntmux-linux\n', 'tmux\ntmux-linux-remote\n',
                         'tmux-mac\n', 'tmux\ntmux-wsl\n', 'tmux\npsmux\n']:
             with self.subTest(content=content):
                 profile.write_text(content)

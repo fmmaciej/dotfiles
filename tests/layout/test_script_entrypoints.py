@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -50,6 +51,32 @@ class ScriptEntrypointTests(unittest.TestCase):
                     self.assertEqual(Path(interpreter).resolve(), expected.resolve())
                 else:
                     self.assertEqual(interpreter, 'python3')
+
+    def test_linux_check_tools_reports_path_without_running_apps(self):
+        with tempfile.TemporaryDirectory(prefix='dotfiles-check-') as temp:
+            root = Path(temp)
+            home, bin_dir = root / 'home', root / 'bin'
+            home.mkdir()
+            bin_dir.mkdir()
+            for name in ('bash', 'dirname'):
+                (bin_dir / name).symlink_to(shutil.which(name))
+            programs = ('git', 'stow', 'python3', 'vim', 'tmux', 'starship',
+                        'atuin', 'yazi', 'fd', 'sk', 'zoxide', 'navi', 'wezterm')
+            for name in programs:
+                path = bin_dir / name
+                path.write_text('#!/bin/sh\nexit 99\n')
+                path.chmod(0o755)
+            command = [str(ROOT / 'scripts/dotfiles.sh'), 'check-tools', '--profile', 'linux']
+            env = os.environ | {'HOME': str(home), 'PATH': str(bin_dir), 'DOTFILES_PYTHON': sys.executable}
+            result = subprocess.run(command, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual({tuple(line.split()) for line in result.stdout.splitlines()},
+                             {('OK', name) for name in ('bash', *programs)})
+            (bin_dir / 'yazi').unlink()
+            result = subprocess.run(command, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn('MISSING yazi', result.stdout)
+            self.assertEqual(list(home.iterdir()), [])
 
     @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell required')
     def test_windows_public_help_and_validation(self):

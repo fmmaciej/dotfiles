@@ -40,6 +40,7 @@ export DOTFILES_PWSH_TARGET="$(cygpath -u "$3")"
 export DOTFILES_WINPS_TARGET="$(cygpath -u "$4")"
 export DOTFILES_NU_AUTOLOAD="$(cygpath -u "$5")"
 if [[ -n "$6" ]]; then export DOTFILES_NU_INIT_FILE="$(cygpath -u "$6")"; fi
+export DOTFILES_WINDOWS_ADAPTER=msys2
 exec bash "$repo/scripts/dotfiles.sh" "$7" --profile windows "$8"
 '@
         Invoke-Msys -MsysRoot $MsysRoot -Command $Deploy -Arguments @(

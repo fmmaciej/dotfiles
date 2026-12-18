@@ -167,13 +167,15 @@ local wezterm = {home_dir=os.getenv('HOME'), action=actions,
 package.preload.wezterm = function() return wezterm end
 package.path = wezterm.home_dir .. '/.config/wezterm/?.lua;' .. package.path
 local config = dofile(wezterm.home_dir .. '/.wezterm.lua')
-assert(config.font[1].family == 'SF Mono')
+if os.getenv('TEST_PLATFORM') ~= 'linux' then assert(config.font[1].family == 'SF Mono') end
 assert(config.colors.background == '#1e1e1e')
 assert(config.colors.tab_bar.active_tab.bg_color == '#252526')
 assert(config.colors.ansi[1] == '#000000' and config.colors.brights[8] == '#ffffff')
 assert(config.set_environment_variables.THEME_ACCENT == '#007acc')
 assert(config.scrollback_lines == 100000)
-if os.getenv('TEST_PLATFORM') == 'mac' then
+if os.getenv('TEST_PLATFORM') == 'linux' then
+  assert(config.default_prog == nil)
+elseif os.getenv('TEST_PLATFORM') == 'mac' then
   assert(config.font_size == 14 and config.window_frame.font_size == 14)
   assert(config.default_prog[1] == '/bin/zsh')
   assert(config.keys[1].key == 'K' and config.keys[1].mods == 'CMD')
@@ -192,8 +194,9 @@ callbacks['toggle-focus-mode']({set_config_overrides=function(_, value)
   assert(value.window_decorations == config.window_decorations)
 end})
 '''
-        for platform in ('mac', 'windows'):
-            self.package('wezterm-' + platform)
+        for platform in ('linux', 'mac', 'windows'):
+            if platform != 'linux':
+                self.package('wezterm-' + platform)
             result = subprocess.run(['lua', '-'], input=source, env=self.env | {'TEST_PLATFORM': platform},
                                     text=True, capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -215,8 +218,9 @@ end})
         tpm.parent.mkdir(parents=True)
         tpm.write_text('#!/bin/sh\nexit 0\n')
         tpm.chmod(0o755)
-        for platform, shell in [('mac', '/bin/zsh'), ('wsl', '/bin/bash')]:
-            self.package('tmux-' + platform)
+        for platform, shell in [('linux', '/bin/bash'), ('mac', '/bin/zsh'), ('wsl', '/bin/bash')]:
+            if platform != 'linux':
+                self.package('tmux-' + platform)
             name = 'df-' + uuid.uuid4().hex[:8]
             # Dedicated socket name; never talks to the user's tmux server.
             command = ['tmux', '-L', name]

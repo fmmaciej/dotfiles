@@ -39,6 +39,13 @@ class Group:
         return {self.target / path: self.directory / self.package / path for path in self.paths}
 
 
+def package_parts(name):
+    for platform in ('linux-remote', 'linux', 'mac', 'windows', 'wsl'):
+        if name.endswith('-' + platform):
+            return name.removesuffix('-' + platform), platform
+    return name, None
+
+
 def profile_packages(profile):
     packages = []
     for line in (ROOT / 'profiles' / profile).read_text().splitlines():
@@ -56,8 +63,8 @@ def profile_packages(profile):
         raise ValueError('Empty profile.')
     variants = {}
     for name in packages:
-        base, _, platform = name.rpartition('-')
-        if platform in ('mac', 'wsl', 'windows'):
+        base, platform = package_parts(name)
+        if platform:
             if base not in packages:
                 raise ValueError(f'{name} requires base package {base}')
             if base in variants or platform != profile:
@@ -120,7 +127,7 @@ def deployment(profile, packages, home, install):
         groups.append(group)
 
     for package in packages:
-        base = package.rsplit('-', 1)[0] if package.endswith(('-mac', '-wsl', '-windows')) else package
+        base, _ = package_parts(package)
         if base in RENDERED:
             if package != base:
                 continue
@@ -129,7 +136,7 @@ def deployment(profile, packages, home, install):
             if install:
                 sources = [PACKAGES / base / relative]
                 sources += [PACKAGES / name / relative for name in packages
-                            if name.startswith(base + '-') and (PACKAGES / name / relative).is_file()]
+                            if name == f'{base}-{profile}' and (PACKAGES / name / relative).is_file()]
                 outputs[result_root / base / relative] = load_renderer().render(sources).encode()
             add(result_root, base, home, (relative,))
         elif package == 'nushell':
@@ -155,13 +162,20 @@ def deployment(profile, packages, home, install):
     if formats:
         if 'common' not in packages:
             raise ValueError('WezTerm, tmux and psmux require the common colors package.')
-        paths = tuple(COLOR_DIR / f'colors.{extension}' for extension in formats)
-        validate_generated(result_root / 'colors', paths)
+        # Existing Linux installs already own colors.tmux. A separate Stow
+        # group lets preflight simulate the new Lua file before publishing it.
+        color_groups = defaultdict(list)
+        for extension in formats:
+            owner = 'colors-wezterm' if (profile, extension) == ('linux', 'lua') else 'colors'
+            color_groups[owner].append(COLOR_DIR / f'colors.{extension}')
         if install:
             rendered = load_renderer().render_colors(PACKAGES / 'common' / COLOR_DIR / 'colors', formats)
-            for path in paths:
-                outputs[result_root / 'colors' / path] = rendered[path.suffix[1:]].encode()
-        add(result_root, 'colors', home, paths)
+        for owner, paths in color_groups.items():
+            validate_generated(result_root / owner, paths)
+            if install:
+                for path in paths:
+                    outputs[result_root / owner / path] = rendered[path.suffix[1:]].encode()
+            add(result_root, owner, home, paths)
     validate_profile_collisions(groups)
     for group in groups:
         links.update(group.links())
@@ -334,6 +348,9 @@ def stow(group, action, simulate):
         options += ['--ignore=^Documents$']
     if directory == PACKAGES and package == 'vim' and action.endswith('windows'):
         options += ['--ignore=^\\.vim$']
+    if directory == PACKAGES and package == 'bash' and action.endswith('-linux'):
+        # Keep the WSL helper at its existing source path for installed WSL links.
+        options += [r'--ignore=^\.local/bin/wsl-open$']
     options += ['--delete' if action.startswith('uninstall') else '--stow']
     if simulate:
         options += ['--simulate']
@@ -630,7 +647,8 @@ def main():
         raise ValueError('Python 3.11+ is required.')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'install-flyline'])
-    parser.add_argument('--profile', required=True, choices=['mac', 'wsl', 'windows'])
+    profiles = ('windows',) if os.environ.get('DOTFILES_WINDOWS_ADAPTER') == 'msys2' else ('linux', 'wsl', 'mac')
+    parser.add_argument('--profile', required=True, choices=profiles)
     if sys.argv[1:2] != ['check-tools']:
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--dry-run', action='store_true')
@@ -642,13 +660,17 @@ def main():
     if args.command == 'check-tools':
         if args.profile == 'windows':
             programs = ['bash', 'perl', 'stow', 'cygpath', 'python3']
-            missing = False
-            for program in programs:
-                found = shutil.which(program)
-                print(f'{"OK     " if found else "MISSING"} {program}')
-                missing |= not bool(found)
-            return int(missing)
-        return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/unix/lib/check-tools-{args.profile}.sh')])
+        elif args.profile == 'linux':
+            programs = ['bash', 'git', 'stow', 'python3', 'vim', 'tmux', 'starship',
+                        'atuin', 'yazi', 'fd', 'sk', 'zoxide', 'navi', 'wezterm']
+        else:
+            return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/unix/lib/check-tools-{args.profile}.sh')])
+        missing = False
+        for program in programs:
+            found = shutil.which(program)
+            print(f'{"OK     " if found else "MISSING"} {program}')
+            missing |= not bool(found)
+        return int(missing)
     if args.command == 'install-flyline':
         if args.profile != 'wsl':
             raise ValueError('install-flyline is only supported for the wsl profile.')
