@@ -10,8 +10,7 @@ _dotfiles_flyline_settings() {
       --enable-extended-key-codes false --send-shell-integration-codes none \
       --set-mouse-mode disabled set-cursor --backend terminal &&
     builtin flyline suggestions --auto-suggest false --auto-suggest-inline false --use-flycomp false &&
-    builtin flyline history --backend bash &&
-    builtin flyline key --vim-mode true || return 1
+    builtin flyline history --backend bash || return 1
 
   local vi_action='' emacs_action=''
   if [[ $_DOTFILES_HISTORY_BACKEND == atuin ]]; then
@@ -19,13 +18,20 @@ _dotfiles_flyline_settings() {
       vi_action='vimInsertMode=runBashCommand(_dotfiles_flyline_history_vi)'
       emacs_action='!vimModeEnabled+editingBufferMode=runBashCommand(_dotfiles_flyline_history_emacs)'
     fi
+  elif [[ ${1:-} == remote ]]; then
+    if declare -F __skim_history >/dev/null; then
+      vi_action='vimInsertMode=runBashCommand(__skim_history)'
+      emacs_action='!vimModeEnabled+editingBufferMode=runBashCommand(__skim_history)'
+    fi
   elif command -v sk >/dev/null 2>&1; then
     vi_action='vimInsertMode=runBashCommand(_dotfiles_history)'
     emacs_action='!vimModeEnabled+editingBufferMode=runBashCommand(_dotfiles_history)'
   fi
   if [[ -n $vi_action ]]; then
-    builtin flyline key bind Ctrl+r "$vi_action" &&
+    builtin flyline key --vim-mode true bind Ctrl+r "$vi_action" &&
       builtin flyline key bind Ctrl+r "$emacs_action" || return 1
+  else
+    builtin flyline key --vim-mode true
   fi
 }
 
@@ -35,7 +41,7 @@ _dotfiles_flyline_initialize() {
   _DOTFILES_FLYLINE_STATE=skipped
   [[ -t 0 && -t 1 ]] || return 0
   case ${TERM:-} in ''|dumb|unknown) return 0 ;; esac
-  # This first WSL profile intentionally targets only the user's Bash/ABI family.
+  # The pinned Linux build targets only this Bash/ABI family.
   [[ $OSTYPE == linux-gnu* && $HOSTTYPE == x86_64 ]] || return 0
   [[ ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]} == 5.3 ]] || return 0
   [[ -z ${BLE_VERSION:-}${_ble_attached:-} ]] || return 0

@@ -1,27 +1,30 @@
-# Interactive Bash setup for WSL/Void. No installer or remote-ssh runtime needed.
-[[ $- == *i* ]] || return 0
-
-case ":$PATH:" in
-  *:"$HOME/.local/bin":*) ;;
-  *) export PATH="$HOME/.local/bin:$PATH" ;;
-esac
-export EDITOR="${EDITOR:-vim}"
-export VISUAL="${VISUAL:-$EDITOR}"
-export PAGER="${PAGER:-less}"
-
-HISTSIZE=200000
-HISTFILESIZE=200000
-HISTCONTROL=ignoreboth
-shopt -s histappend checkwinsize
-set -o vi
+# remote-ssh-bash-core: 1
+# shellcheck shell=bash
+# Shared entry. Only the remote runtime supplies this argument; a child Bash
+# must not infer the mode from exported variables.
+if [[ ${1:-} == --linux-remote ]]; then
+  DOTFILES_REPOSITORY="$REMOTE_SSH_DOTFILES_DIR"
+else
+  [[ $- == *i* ]] || return 0
+  _dotfiles_bash_source="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
+  DOTFILES_REPOSITORY="$(cd -- "$(dirname -- "$_dotfiles_bash_source")/../.." && pwd)" || return 1
+  unset _dotfiles_bash_source
+  export EDITOR="${EDITOR:-vim}"
+  export VISUAL="${VISUAL:-$EDITOR}"
+  export PAGER="${PAGER:-less}"
+  alias rc='source ~/.bashrc'
+  HISTSIZE=200000
+  HISTFILESIZE=200000
+  HISTCONTROL=ignoreboth
+  shopt -s histappend checkwinsize
+  set -o vi
+  case ":$PATH:" in
+    *:"$HOME/.local/bin":*) ;;
+    *) export PATH="$HOME/.local/bin:$PATH" ;;
+  esac
+fi
 
 alias v='vim'
-alias rc='source ~/.bashrc'
-
-# Resolve the owning checkout, not a hard-coded HOME path (GNU readlink on WSL).
-_dotfiles_bash_source="$(readlink -f -- "${BASH_SOURCE[0]}")"
-DOTFILES_REPOSITORY="$(cd -- "$(dirname -- "$_dotfiles_bash_source")/../.." && pwd)"
-unset _dotfiles_bash_source
 dot() {
   command git -C "$DOTFILES_REPOSITORY" "$@"
 }
@@ -41,26 +44,6 @@ y() {
   return "$status"
 }
 
-# Use skim explicitly; do not disguise it as fzf.
-z() {
-  local directory
-  if [[ $# == 0 ]]; then
-    builtin cd -- "$HOME" || return
-  else
-    directory="$(command zoxide query --exclude "$PWD" -- "$@")" || return
-    builtin cd -- "$directory" || return
-  fi
-}
-
-zi() {
-  local candidates directory
-  candidates="$(command zoxide query --list -- "$@")" || return
-  [[ -n "$candidates" ]] || return 1
-  directory="$(printf '%s\n' "$candidates" | command sk --no-sort --prompt='directory> ')" || return
-  [[ -n "$directory" ]] || return 1
-  builtin cd -- "$directory" || return
-}
-
 _dotfiles_history() {
   local selected
   selected="$(builtin history | sed 's/^[[:space:]]*[0-9][0-9]*[[:space:]]*//' |
@@ -70,13 +53,79 @@ _dotfiles_history() {
   READLINE_POINT=${#READLINE_LINE}
 }
 
+if [[ ${1:-} == --linux-remote ]]; then
+  _dotfiles_remote_dir="$DOTFILES_REPOSITORY/packages/bash-linux-remote/.config/bash/remote"
+  if remote_ssh_dotfiles_has_package bash-linux-remote; then
+    # shellcheck source=/dev/null
+    source "$_dotfiles_remote_dir/aliases.sh" || return 1
+  fi
+fi
+
 # Select hooks and history backend once per process; rc does not duplicate them.
+_dotfiles_first_load=0
 if [[ ${_DOTFILES_TOOLS_INITIALIZED:-0} != 1 || ${_DOTFILES_TOOLS_PID:-} != "${BASHPID:-$$}" ]]; then
-  _DOTFILES_TOOLS_INITIALIZED=1
+  _dotfiles_first_load=1
   _DOTFILES_TOOLS_PID=${BASHPID:-$$}
   _DOTFILES_LINE_EDITOR=readline
   _DOTFILES_HISTORY_BACKEND=bash
   export -n _DOTFILES_TOOLS_INITIALIZED _DOTFILES_TOOLS_PID _DOTFILES_LINE_EDITOR _DOTFILES_HISTORY_BACKEND
+
+fi
+
+if [[ ${1:-} == --linux-remote ]]; then
+  if (( _dotfiles_first_load )); then
+    # A nested session makes a fresh selection. Undo only values still owned
+    # by its parent; an intervening user edit takes precedence over the backup.
+    for _key in YAZI_CONFIG_HOME ATUIN_CONFIG_DIR STARSHIP_CONFIG NAVI_FINDER; do
+      _owned="_REMOTE_SSH_OWNED_$_key"
+      _saved="_REMOTE_SSH_SAVED_$_key"
+      if [[ -n ${!_owned-} && ${!_key-} == "${!_owned-}" ]]; then
+        if [[ ${!_saved+x} ]]; then
+          export "$_key=${!_saved}"
+        else
+          unset "$_key"
+        fi
+      fi
+      unset "$_owned" "$_saved"
+    done
+    unset _key _owned _saved
+    if [[ -n ${_REMOTE_SSH_NAVI_SEGMENT:-} && -n ${NAVI_PATH:-} ]]; then
+      _paths=":$NAVI_PATH:"
+      _paths="${_paths/":$_REMOTE_SSH_NAVI_SEGMENT:"/:}"
+      if [[ $_paths == : ]]; then
+        unset NAVI_PATH
+      else
+        _paths="${_paths#:}"
+        export NAVI_PATH="${_paths%:}"
+      fi
+      unset _paths
+    fi
+    unset _REMOTE_SSH_NAVI_SEGMENT
+    source "$DOTFILES_REPOSITORY/packages/bash/.config/bash/zoxide.bash" || return 1
+    if remote_ssh_dotfiles_has_package bash-linux-remote; then
+      # Preexec must precede Starship; Atuin finalizes history ownership.
+      for _dotfiles_hook in "$_dotfiles_remote_dir"/[0-9]*.sh; do
+        # shellcheck source=/dev/null
+        source "$_dotfiles_hook" || return 1
+      done
+      unset _dotfiles_hook
+    fi
+    if remote_ssh_dotfiles_has_package navi; then
+      source "$DOTFILES_REPOSITORY/packages/navi/.config/navi/init.bash" --linux-remote || return 1
+    fi
+    _DOTFILES_TOOLS_INITIALIZED=1
+  fi
+  unset _dotfiles_first_load
+  _REMOTE_SSH_BASH_READY=1
+  return 0
+fi
+
+if (( _dotfiles_first_load )); then
+  _DOTFILES_TOOLS_INITIALIZED=1
+  if [[ -r "$HOME/.config/navi/init.bash" ]]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.config/navi/init.bash"
+  fi
 
   if [[ -r /usr/share/bash-completion/bash_completion ]]; then
     # shellcheck source=/dev/null
@@ -114,11 +163,7 @@ if [[ ${_DOTFILES_TOOLS_INITIALIZED:-0} != 1 || ${_DOTFILES_TOOLS_PID:-} != "${B
     fi
   fi
 
-  if command -v zoxide >/dev/null 2>&1; then
-    if _dotfiles_init="$(command zoxide init bash --no-cmd)"; then
-      eval "$_dotfiles_init"
-    fi
-  fi
+  source "$DOTFILES_REPOSITORY/packages/bash/.config/bash/zoxide.bash" || return 1
   # Load the prompt last so it can share Atuin's preexec backend.
   if command -v starship >/dev/null 2>&1; then
     if _dotfiles_init="$(command starship init bash)"; then
@@ -134,3 +179,5 @@ if [[ ${_DOTFILES_TOOLS_INITIALIZED:-0} != 1 || ${_DOTFILES_TOOLS_PID:-} != "${B
     export -n _DOTFILES_FLYLINE_STATE
   fi
 fi
+unset _dotfiles_first_load
+return 0

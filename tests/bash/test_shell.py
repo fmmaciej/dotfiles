@@ -74,7 +74,7 @@ atuin-bind() { printf '%s\n' "$*" >> "$BIND_LOG"; }
 EOS''')
         self.command("starship", '''printf 'starship %s\n' "$*" >> "$INIT_LOG"; printf '_MOCK_STARSHIP_READY=1\n' ''')
         self.command("zoxide", '''printf 'zoxide %s\n' "$*" >> "$INIT_LOG"; printf '_MOCK_ZOXIDE_READY=1\n' ''')
-        r = self.bash('before="$PATH"; source "$HOME/.bashrc"; [[ "$PATH" == "$before" && "$_DOTFILES_HISTORY_BACKEND" == atuin && -z "$HISTFILE" ]]')
+        r = self.bash('before="$PATH"; source "$HOME/.bashrc"; source "$HOME/.bashrc"; [[ "$PATH" == "$before" && "$_DOTFILES_HISTORY_BACKEND" == atuin && -z "$HISTFILE" ]]')
         self.assertEqual(r.returncode, 0, r.stderr)
         log = (self.home / "init.log").read_text().splitlines()
         self.assertEqual(len(log), 3)
@@ -120,6 +120,20 @@ exit "${MOCK_EXIT:-0}"''')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), str(destination))
         self.assertFalse(Path((self.home / "cwd-file-path").read_text()).exists())
+
+    def test_navi_scopes_skim_and_shared_cheats_to_the_picker(self):
+        (self.home / ".config/navi").symlink_to(REPO / "packages/navi/.config/navi")
+        self.command("navi", '[[ $NAVI_FINDER == fzf ]] && fzf --expect=enter')
+        self.command("sk", 'printf "%s\\n" "$*"')
+        r = self.bash('source ~/.bashrc; navi; echo "$NAVI_PATH"; ! type -P fzf')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines(), [
+            "--bind=enter:accept(enter)", str(self.home / ".config/navi/cheats")])
+
+    def test_yazi_empty_selection_preserves_directory(self):
+        self.command("yazi", "exit 0")
+        r = self.bash("y && pwd")
+        self.assertEqual(r.stdout.strip(), str(self.start))
 
     def test_yazi_failure_preserves_directory_and_exit_status(self):
         self.command("yazi", "exit 7")
