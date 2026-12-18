@@ -1,4 +1,7 @@
 common
+bash
+bash-linux-remote
+navi
 starship
 tmux
 atuin

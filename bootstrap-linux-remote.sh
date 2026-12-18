@@ -63,25 +63,62 @@ if (( ! apply )); then
 fi
 
 mkdir -p -- "$share"
+pending="${XDG_STATE_HOME:-$HOME/.local/state}/remote-ssh/dotfiles-bootstrap.pending"
+printf -v identity 'v1\n%s\n%s\n%s' "$remote_ssh_dir" "$dotfiles_dir" "$config"
+new_install=0
+if [[ -e "$pending" || -L "$pending" ]]; then
+  [[ -f "$pending" && ! -L "$pending" && "$(cat -- "$pending")" == "$identity" ]] ||
+    fail "Conflicting bootstrap state: $pending"
+  new_install=1
+fi
 if [[ -d "$dotfiles_dir" ]]; then
   status="$(git --no-optional-locks -C "$dotfiles_dir" status --porcelain --untracked-files=normal)"
   [[ -z "$status" ]] || fail "dotfiles has local changes; cannot set up sparse checkout in $dotfiles_dir."
+  git -C "$dotfiles_dir" fetch --no-tags origin
 else
   git clone --filter=blob:none --single-branch --sparse --branch "$dotfiles_branch" -- "$dotfiles_url" "$dotfiles_dir"
 fi
+target="$(git -C "$dotfiles_dir" rev-parse --verify '@{upstream}^{commit}')"
+git -C "$dotfiles_dir" merge-base --is-ancestor HEAD "$target" ||
+  fail 'dotfiles cannot be fast-forwarded.'
+
+runtime_target=''
 if [[ ! -d "$remote_ssh_dir" ]]; then
+  # A failed installer leaves a checkout behind. Remember the initial policy
+  # before cloning, without treating older, unmarked installations as new.
+  if (( ! new_install )); then
+    mkdir -p -- "${pending%/*}"
+    (umask 077; set -C; printf '%s\n' "$identity" > "$pending")
+    new_install=1
+  fi
   git clone --single-branch --branch "$remote_ssh_branch" -- "$remote_ssh_url" "$remote_ssh_dir"
-elif [[ ! -f "$remote_ssh_dir/lib/dotfiles-profile.sh" ]]; then
-  # An earlier installation may still have the runtime from before sparse support.
+elif ! grep -q '^remote_ssh_dotfiles_core_v1()' "$remote_ssh_dir/lib/dotfiles-profile.sh" 2>/dev/null; then
+  # Never use the legacy update preflight for the first migration.
   status="$(git --no-optional-locks -C "$remote_ssh_dir" status --porcelain --untracked-files=normal)"
   [[ -z "$status" ]] || fail "remote-ssh has local changes; cannot upgrade $remote_ssh_dir."
   git -C "$remote_ssh_dir" fetch --no-tags origin
-  git -C "$remote_ssh_dir" cat-file -e '@{upstream}:lib/dotfiles-profile.sh' 2>/dev/null ||
-    fail "The remote-ssh branch $remote_ssh_branch does not support a dotfiles profile."
-  git -C "$remote_ssh_dir" merge --ff-only --no-overwrite-ignore '@{upstream}'
+  runtime_target="$(git -C "$remote_ssh_dir" rev-parse --verify '@{upstream}^{commit}')"
+  git -C "$remote_ssh_dir" merge-base --is-ancestor HEAD "$runtime_target" ||
+    fail 'remote-ssh cannot be fast-forwarded.'
 fi
 
-# Use the runtime's existing parser for the same key read by shell and update.
+# Validate the fetched pair, not the old profile or the old parser. No code
+# from the dotfiles tree runs during this check.
+parser="$(git -C "$remote_ssh_dir" cat-file blob "${runtime_target:-HEAD}:lib/dotfiles-profile.sh")"
+# shellcheck source=/dev/null
+source /dev/stdin <<< "$parser"
+if ! declare -F remote_ssh_dotfiles_core_v1 >/dev/null ||
+   ! declare -F remote_ssh_dotfiles_read_checkout >/dev/null; then
+  fail "The remote-ssh branch $remote_ssh_branch does not support the required Bash core."
+fi
+scope="$(remote_ssh_dotfiles_profile_paths_at "$dotfiles_dir" "$target")"
+paths=()
+while IFS= read -r path; do paths+=("$path"); done <<< "$scope"
+remote_ssh_dotfiles_sparse_safe "$dotfiles_dir" "${paths[@]}"
+remote_ssh_dotfiles_ignored_safe "$dotfiles_dir" "$target"
+
+# Check the installed runtime's configuration before advancing either HEAD.
+# A different configured checkout may still need the old runtime.
 # shellcheck source=/dev/null
 . "$remote_ssh_dir/shell/config.lib.sh"
 if ! remote_ssh_config_key_allowed REMOTE_SSH_DOTFILES_DIR ||
@@ -94,22 +131,21 @@ if configured="$(remote_ssh_config_file_value_raw REMOTE_SSH_DOTFILES_DIR)"; the
   write_setting=0
 fi
 
-# shellcheck source=/dev/null
-. "$remote_ssh_dir/lib/dotfiles-profile.sh"
-scope="$(remote_ssh_dotfiles_profile_paths_at "$dotfiles_dir" HEAD)"
-paths=()
-while IFS= read -r path; do paths+=("$path"); done <<< "$scope"
-remote_ssh_dotfiles_sparse_safe "$dotfiles_dir" "${paths[@]}"
+if [[ -n "$runtime_target" ]]; then
+  git -C "$remote_ssh_dir" merge --ff-only --no-overwrite-ignore "$runtime_target"
+fi
+git -C "$dotfiles_dir" merge --ff-only --no-overwrite-ignore "$target"
 git -C "$dotfiles_dir" sparse-checkout set --cone -- "${paths[@]}"
 
 "$remote_ssh_dir/bin/remote-ssh" install --yes "${tools[@]}"
 if (( write_setting )); then
   mkdir -p -- "$config_dir"
   history_setting=''
-  if remote_ssh_config_key_allowed REMOTE_SSH_ATUIN_HISTORY &&
+  if (( new_install )) && remote_ssh_config_key_allowed REMOTE_SSH_ATUIN_HISTORY &&
     ! remote_ssh_config_file_value_raw REMOTE_SSH_ATUIN_HISTORY >/dev/null; then
     history_setting=$'REMOTE_SSH_ATUIN_HISTORY=isolated\n'
   fi
   printf '\nREMOTE_SSH_DOTFILES_DIR="%s"\n%s' "$dotfiles_dir" "$history_setting" >> "$config"
 fi
+if (( new_install )); then rm -- "$pending"; fi
 printf '\nStart: %s shell\n' "${INSTALL_BIN_DIR:-$HOME/.local/bin}/remote-ssh"
