@@ -1,8 +1,161 @@
 # Configuration installation
 
-This page covers the macOS, WSL and native Windows Stow profiles. For
-installation directly from Git on a Linux host, see
-[Quick start: Linux remote](../README.md#quick-start-linux-remote).
+Use this guide to link configuration into **your own HOME**. If you have
+logged in to a server and only want the settings for one session, use
+[Linux over SSH](linux-remote.md) instead.
+
+## Linux
+
+Choose **one** of the following sets of deployment tools. You need Python 3.11+
+with venv and pip, GNU Stow, Git, Bash and a filesystem supporting symlinks.
+
+**Ubuntu 24.04+ or Debian 12+**
+
+```sh
+sudo apt update
+sudo apt install bash git stow python3 python3-venv
+```
+
+**Fedora 45**
+
+```sh
+sudo dnf install bash git-core stow python3 python3-pip
+```
+
+**Void Linux**
+
+```sh
+sudo xbps-install -S bash git stow python3 python3-pip
+```
+
+Use your existing `dotfiles-next` checkout. For a new machine, once the
+branch is published, clone it into an unused directory:
+
+```sh
+git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME/.dotfiles"
+cd "$HOME/.dotfiles"
+```
+
+### Prepare the renderer
+
+From the checkout, for any local Unix profile:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
+```
+
+### Preview and apply Linux
+
+```sh
+./scripts/dotfiles.sh check-tools --profile linux
+./scripts/dotfiles.sh install --profile linux --dry-run
+```
+
+`check-tools` reports `OK` or `MISSING` and returns a nonzero status if a
+tool is missing. You can still deploy its settings. For example, on a server
+without a graphical desktop you can leave WezTerm uninstalled. Stow does
+not download the programs. Install the applications you use separately.
+
+Review `LINK` and `RENDER` lines. If the distribution provided `~/.bashrc`,
+compare it with `packages/bash/.bashrc` and decide what to preserve before
+moving it aside yourself. Repeat the preview until there are no conflicts.
+
+```sh
+./scripts/dotfiles.sh install --profile linux --apply
+bash -i
+```
+
+In the new shell, `dot status` should show the checkout you deployed from.
+See [Navi, skim and Flyline](packages/flyline.md#install-on-native-linux) for
+the separate installs and [everyday commands](usage.md) to try them.
+On emulated Fedora 45, see the [archive extraction workaround](linux-remote.md#fedora-45-archive-extraction).
+The earlier smaller profile was also tested on Debian 12 ARM64. The Ubuntu
+and Void package examples have not been verified end to end.
+
+## Native Windows
+
+Use Windows x64 with native symlink permissions (e.g. Developer Mode).
+Run the non-admin bootstrap from a local checkout in PowerShell:
+
+```powershell
+& 'C:\path\to\dotfiles-next\bootstrap.ps1' -RepositoryPath 'C:\path\to\dotfiles-next'
+```
+
+For a fresh clone of the published branch, use the same `git clone` command
+as for Linux and run `& "$HOME/.dotfiles/bootstrap.ps1" -RepositoryPath "$HOME/.dotfiles"`.
+Bootstrap prepares Scoop tools, PowerShell 7, MSYS2/Stow/Python, the renderer,
+configuration links, Nu's Atuin autoload, psmux and Vim plugins. It validates
+existing checkouts without pulling or resetting them. Open WezTerm afterward.
+See [Windows bootstrap](packages/bootstrap.md) for the download-only entry point.
+
+For configuration only, run these from the checkout:
+
+```powershell
+./scripts/dotfiles.ps1 check-tools -Profile windows
+./scripts/dotfiles.ps1 install -Profile windows -DryRun
+./scripts/dotfiles.ps1 install -Profile windows -Apply
+```
+
+## WSL
+
+Work **inside WSL** in its own Linux HOME, with a separate checkout.
+WezTerm runs on Windows. Install Git, GNU Stow, Python 3.11+ with venv/pip,
+Bash 5.3, `bash-completion`, Starship, Atuin, fd, sd, skim (`sk`), ripgrep,
+bat, zoxide, Yazi, GNU tmux, Vim, OpenCode and curl using your distribution
+or upstream installers. [Prepare the renderer](#prepare-the-renderer).
+
+```sh
+./scripts/dotfiles.sh check-tools --profile wsl
+./scripts/dotfiles.sh install-flyline --profile wsl --dry-run
+./scripts/dotfiles.sh install-flyline --profile wsl --apply
+./scripts/dotfiles.sh install --profile wsl --dry-run
+./scripts/dotfiles.sh install --profile wsl --apply
+exec bash -l
+```
+
+The two `install-flyline` commands are optional. See [Flyline on WSL](packages/flyline.md#install-on-wsl)
+for supported builds, offline archives and the Readline fallback. In Vim run `:PlugInstall`.
+
+## macOS
+
+With Homebrew, install the tools and make OpenCode available on PATH using
+its supported installer:
+
+```sh
+brew install git stow python bash zsh fzf fd ripgrep bat tmux vim yazi \
+  urlview rtorrent cmus just rsync
+brew install --cask wezterm visual-studio-code
+```
+
+Use the checkout instructions under [Linux](#linux) and
+[prepare the renderer](#prepare-the-renderer). Clone only missing dependencies:
+
+```sh
+git clone https://github.com/ohmyzsh/ohmyzsh.git "$HOME/.oh-my-zsh"
+git clone https://github.com/zsh-users/zsh-autosuggestions \
+  "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions"
+git clone https://github.com/zsh-users/zsh-syntax-highlighting \
+  "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
+git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
+./scripts/dotfiles.sh check-tools --profile mac
+./scripts/dotfiles.sh install --profile mac --dry-run
+./scripts/dotfiles.sh install --profile mac --apply
+exec zsh -l
+```
+
+In Vim run `:PlugInstall`; in tmux press `Ctrl+A`, then `I` to install TPM
+plugins. Install SF Mono and Symbols Nerd Font if desired. Start WezTerm after setup.
+
+## Updating local settings
+
+Keep the owning checkout in place. Review `dot status` in a configured Bash
+session before updating the checkout. Reload the application for changes to
+linked files. For new links, changes to Yazi or Atuin inputs, or a new palette,
+repeat the original `install` preview and `--apply` for that HOME.
+Before removing packages or changing profiles, see [uninstall](#uninstall-and-profile-changes).
+
+## Deployment model
 
 Profiles are explicit package-name lists in `profiles/`. The public entry points
 `scripts/dotfiles.sh` and `scripts/dotfiles.ps1` forward arguments to their
@@ -35,25 +188,19 @@ The root `bootstrap.ps1` remains the Windows setup entry point.
 
 ## Setup versus deployment
 
-Prepare the renderer explicitly in the checkout:
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
-```
-
 The shell frontend selects `.venv/bin/python`, falling back to `python3` for
 commands that need only the standard library. `DOTFILES_PYTHON` explicitly selects
 another interpreter. Python must be 3.11+. Missing renderer dependencies are
 reported; preview/check/uninstall never install them. Windows bootstrap explicitly
 prepares the MSYS2 Python environment.
 
-Install/check/uninstall commands are shown in the [README](../README.md). Help:
+`install` and `uninstall` preview by default. Choose either `--dry-run` or
+`--apply`, never both. `check-tools` accepts neither. For help:
 
 ```sh
 ./scripts/dotfiles.sh --help
 ./scripts/dotfiles.sh install --help
-./scripts/dotfiles/unix/commands/uninstall.sh --help
+./scripts/dotfiles.sh uninstall --help
 ```
 
 ## Conflict protection
@@ -101,7 +248,8 @@ temporary storage too. Preview never changes active files, links or `.generated/
 deployment outputs.
 
 Stow options are isolated from the user's `.stowrc` and global ignore file. The
-simulation protocol was verified with GNU Stow 2.4.1. Spaces in paths are
+simulation protocol was verified with GNU Stow 2.4.1 and with 2.3.1 for `linux`
+on Debian Bookworm. Spaces in paths are
 supported; the tool rejects unrecognized diagnostics, ambiguous ` => ` link
 records and Stow paths that contain line breaks rather than guessing.
 
@@ -111,6 +259,19 @@ the exact error and rerun after resolving it; no automatic rollback is attempted
 Do not run concurrent installations into the same HOME/checkout.
 
 ## Uninstall and profile changes
+
+From the same checkout and HOME, review the `UNLINK` and `KEEP` lines before
+applying. Replace `linux` with `wsl` or `mac` for those profiles.
+
+```sh
+./scripts/dotfiles.sh uninstall --profile linux --dry-run
+./scripts/dotfiles.sh uninstall --profile linux --apply
+```
+
+```powershell
+./scripts/dotfiles.ps1 uninstall -Profile windows -DryRun
+./scripts/dotfiles.ps1 uninstall -Profile windows -Apply
+```
 
 Uninstall uses the current profile and currently available package sources with
 `stow --delete`. It never rerenders or downloads anything. Generated outputs remain
@@ -145,6 +306,9 @@ entry point inside WSL. Uninstall still needs Nu and both PowerShell editions to
 query their current destinations, but does not call `atuin init`.
 
 ## Development checks
+
+For integration coverage, point `REMOTE_SSH_TEST_RUNTIME` at a trusted
+matching remote-ssh checkout before running the portable suite.
 
 ```sh
 node --test tests/opencode/*.test.mjs

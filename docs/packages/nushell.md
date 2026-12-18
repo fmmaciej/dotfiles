@@ -1,6 +1,15 @@
 # Optional Nushell
 
-## Launch
+## Linux over SSH
+
+Install `atuin` and `nu` with [remote-ssh](../linux-remote.md#add-tools).
+In a new session run `nu`; `exit` returns to Bash. The Bash function loads
+the selected `nushell/config.nu` and uses a separate config home under
+`${XDG_STATE_HOME:-$HOME/.local/state}/remote-ssh/nushell`. If the session
+uses Atuin, it prepares a temporary Nu autoload file for that launch.
+Both shells then use the [same history](../linux-remote.md#history).
+
+## Windows launch
 
 From PowerShell:
 
@@ -21,7 +30,7 @@ exit
   as `dot update` and `proxy-on` remain PowerShell commands; Nu inherits environment
   variables, including proxy settings, from its parent process.
 
-## Atuin
+## Windows Atuin integration
 
 - `Ctrl+R` opens [Atuin](atuin.md); Up Arrow remains unchanged.
 - Deployment asks `nu --no-config-file` for its user-data directory, generates

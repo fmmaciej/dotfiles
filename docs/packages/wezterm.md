@@ -1,6 +1,14 @@
 # WezTerm
 
-## Startup
+## Linux
+
+The local `linux` profile links the [shared configuration](../../packages/wezterm/.wezterm.lua)
+and renders `colors.lua`. Install WezTerm separately if you use it.
+The SSH profile does not install a terminal or change your client's settings;
+WSL uses the Windows terminal configuration. On Fedora 45, only the Lua
+palette was verified; the graphical application was unavailable.
+
+## Windows startup
 
 WezTerm runs `.config/wezterm/psmux-session.ps1`:
 
@@ -11,14 +19,14 @@ WezTerm runs `.config/wezterm/psmux-session.ps1`:
 
 See [psmux](psmux.md) for sessions, panes and copy-mode keys.
 
-## Appearance
+## Windows appearance
 
 - VS Code Dark Modern.
 - System-installed SF Mono 11; bundled JetBrains Mono fallback.
 - Line height 1.05, WebGPU, 120 FPS, hidden tabs, 100000-line scrollback.
 - No font binaries are included or downloaded by bootstrap.
 
-## Keys
+## Windows keys
 
 | Keys | Action |
 | --- | --- |

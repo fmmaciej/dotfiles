@@ -1,13 +1,49 @@
-# Flyline Vim fork on WSL
+# Flyline on Linux and WSL
 
-Flyline is the environment's default command-line editor. WSL installs a prebuilt
-library from a **pinned release of your fork**. The supported profile is
-limited to **x86_64 Linux, glibc 2.39+ and Bash 5.3** (tested on glibc 2.41).
+Flyline adds Vim-style editing to interactive Bash. The `linux`, `linux-remote`
+and `wsl` profiles select its loader. Installing the library is optional.
+On **x86-64 Linux, glibc 2.39+ and Bash 5.3** with a compatible terminal,
+a new shell tries to activate the installed library automatically. Otherwise
+Bash can use Readline. For a server, use [remote installation](../linux-remote.md#add-tools).
 
 - Source: <https://github.com/fmmaciej/flyline/tree/remote-ssh-vim>
 - Commit: `d037c075ed30a61080873985ea2621d743ddfc64`
 - Release: `remote-ssh-v1.10.0-pr974.aae68bb4.r5-linux.1`
 - Artifact: `flyline-1.10.0-pr974.aae68bb4.r5-x86_64-unknown-linux-gnu.tar.gz`
+
+## Install on native Linux
+
+First deploy the [Linux profile](../installation.md#linux). Use an
+x86-64 glibc (2.39+) machine with Bash 5.3, a real terminal (e.g. WezTerm),
+curl, GNU tar, gzip, xz, findutils, GNU coreutils, diffutils and grep. From the
+checkout, install the pinned applications separately. The Flyline command runs
+the same checksum-verifying helper used by WSL; Stow never downloads programs.
+
+If GNU tar reports `Function not implemented` on nested paths in an emulated
+container, see the [Fedora 45 workaround](../linux-remote.md#fedora-45-archive-extraction).
+
+```bash
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  curl -fL https://github.com/denisidoro/navi/releases/download/v2.23.0/navi-v2.23.0-x86_64-unknown-linux-musl.tar.gz -o "$work/navi.tar.gz"
+  curl -fL https://github.com/skim-rs/skim/releases/download/v5.9.0/skim-x86_64-unknown-linux-musl.tar.xz -o "$work/sk.tar.xz"
+  echo "de1ab4c6a0e53e3ed7850048ddd622b830b5aee2dc8ad8f0925f1fbf79e01eef  $work/sk.tar.xz" | sha256sum -c -
+  tar -xzf "$work/navi.tar.gz" -C "$work"
+  tar -xJf "$work/sk.tar.xz" -C "$work"
+  mkdir -p "$HOME/.local/bin"
+  for app in navi sk; do
+    install -m755 "$(find "$work" -type f -name "$app" -print -quit)" "$HOME/.local/bin/$app"
+  done
+  bash scripts/dotfiles/unix/lib/install-flyline.sh
+)
+bash -i
+```
+
+In the new shell [try the Navi picker](navi.md) and
+[check the editor](#start-and-verify). The Linux helper installs only
+Flyline. `install-flyline --profile wsl` below is specific to WSL.
 
 ## Install on WSL
 
@@ -17,9 +53,12 @@ Install the published release:
 bash "$HOME/.dotfiles/scripts/dotfiles.sh" install-flyline --profile wsl --apply
 ```
 
-The installer downloads that exact asset over HTTPS and verifies a SHA-256
-embedded in the script. It needs ordinary Linux core utilities, `tar`, `sha256sum`,
-and `curl`. Flyline activates when a new interactive Bash loads the configuration.
+The installer verifies the SHA-256 embedded in the script. It needs GNU coreutils
+(including `sha256sum`), `cmp` from **`diffutils`**, `tar`, `gzip` and `grep`.
+Downloading the asset also requires `curl`. Minimal Fedora images may need
+`sudo dnf install diffutils` to provide `cmp`; the package is also named
+`diffutils` on Ubuntu, Debian and Void Linux. Flyline activates when a new
+interactive Bash loads the configuration.
 
 For an offline install or testing **before publication**, transfer the prepared
 archive to WSL and pass its path. The same hardcoded checksum is still required:
@@ -37,10 +76,8 @@ for installation and shell startup. No PATH executable is installed.
 
 ## Start and verify
 
-Install the `wsl` profile, which selects both `bash` and `flyline` packages,
-including `.config/bash/flyline.bash`. Without `--apply`, installation only previews.
-Preview its links before applying changes; never deploy the WSL profile into
-the Mac's real home. Start a **new interactive Bash in a disposable WSL terminal**:
+After deploying the local Linux or WSL profile and installing the library,
+start a new interactive Bash in that environment:
 
 ```bash
 bash
@@ -48,7 +85,10 @@ printf 'editor=%s history=%s flyline=%s\n' \
   "$_DOTFILES_LINE_EDITOR" "$_DOTFILES_HISTORY_BACKEND" "$_DOTFILES_FLYLINE_STATE"
 ```
 
-Expect `editor=flyline` and `flyline=active`. Test Escape, insert/Normal mode,
+Expect `editor=flyline` and `flyline=active`. In remote Bash, inspect
+`REMOTE_SSH_FLYLINE_STATE` and `REMOTE_SSH_FLYLINE_REASON` instead.
+Try the [short editing test](../usage.md#history-and-line-editing).
+For a deeper check, test Escape, insert/Normal mode,
 motions/counts, `dw`/`cw`, yank/paste, undo, Normal-mode Ctrl-R redo, dot-repeat,
 `k`/`j` history, `/`/`?`, Tab completion, Ctrl-C, empty Ctrl-D and prompt redraw.
 Repeat inside tmux. This is an experimental Vim PR port, not full Vim emulation.
@@ -58,7 +98,7 @@ otherwise Bash history remains active. Insert-mode Ctrl-R uses Atuin (unless
 `ATUIN_NOBIND`) or skim when available. It edits rather than immediately executes
 the selection. Normal-mode Ctrl-R remains redo. Flyline's own JSONL history,
 tutorial, automatic suggestions, flycomp, animations and mouse capture are off.
-Starship remains the prompt owner. Nothing imports or syncs history.
+Starship remains the prompt owner. Flyline itself does not import or sync history.
 
 Flyline loads by default in supported interactive sessions. Missing libraries or
 unsupported terminals/hosts retain Readline; existing editors are left in control.
@@ -101,3 +141,10 @@ source archive includes locked dependency sources/notices; offline Cargo metadat
 resolved all 279 packages without network access. See `VERIFICATION.md` in the
 [published release](https://github.com/fmmaciej/flyline/releases/tag/remote-ssh-v1.10.0-pr974.aae68bb4.r5-linux.1)
 for limits. Actual WSL/Atuin/Starship/tmux testing remains pending.
+
+## Fedora 45 compatibility
+
+The pinned library works with Bash 5.3.15 and glibc 2.44 in the Stow `linux`
+profile and both remote entry points. Use `Esc` and `i` to switch editing
+modes, including in tmux. Disabling Flyline restores Readline.
+These results do not establish native WSL activation.

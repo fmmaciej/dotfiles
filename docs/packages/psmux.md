@@ -2,7 +2,7 @@
 
 Configuration: `.tmux.conf` and `.tmux/`, managed by `packages/psmux` in the native
 Windows profile. Mac and WSL instead select GNU tmux plus a small platform overlay.
-[WezTerm](wezterm.md#startup) starts the session picker.
+[WezTerm](wezterm.md#windows-startup) starts the session picker.
 
 ## Layout
 

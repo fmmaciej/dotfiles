@@ -1,6 +1,24 @@
 # Atuin
 
-## History search
+## Linux and Linux over SSH
+
+Use `Ctrl+R` in Insert mode to search, then review the selected command
+at the prompt. In Flyline Normal mode `Ctrl+R` means redo. `ATUIN_NOBIND`
+leaves the Atuin binding disabled. Install Atuin before opening a fresh Bash;
+`rc` does not choose a new history backend.
+
+Local Stow renders `~/.config/atuin/config.toml` from the
+[shared package](../../packages/atuin/.config/atuin/config.toml).
+Remote Bash reads the selected package directly. With Atuin active, `nu`
+uses the same history. See [history locations and policies](../linux-remote.md#history).
+For effective backend names:
+
+```bash
+printf '%s\n' "$_DOTFILES_HISTORY_BACKEND"   # local Bash
+printf '%s\n' "$REMOTE_SSH_HISTORY_BACKEND"  # remote Bash
+```
+
+## Windows history search
 
 - `Ctrl+R` opens Atuin in PowerShell and Nushell.
 - Selecting a command returns it to the prompt for review; it does not immediately
@@ -10,7 +28,7 @@
 - If Atuin is missing or its initialization fails, PowerShell retains skim's
   `Ctrl+R` history fallback.
 
-## Data and configuration
+## Windows data and configuration
 
 - Configuration: `$HOME\.config\atuin\config.toml`, linked with Stow.
 - Shell integration sets `ATUIN_CONFIG_DIR` to that directory unless the user has
@@ -30,7 +48,7 @@ atuin import powershell
 Synchronization, if desired, is a separate user decision; review company policy
 before synchronizing work commands.
 
-## Setup and updates
+## Windows setup and updates
 
 Bootstrap/`dot update` installs or updates native Atuin through Scoop. Start a new
 PowerShell after updating. Nushell receives the generated integration on its next

@@ -1,6 +1,13 @@
 # Vim
 
-## Files and plugins
+## Linux and Linux over SSH
+
+Use `v file` in Bash. In Vim, `,s` reloads the [shared vimrc](../../packages/vim/.vimrc).
+Run `:PlugInstall` to install plugins. Local Vim uses `~/.vim/plugged`.
+The remote session uses host Vim with the selected package's `.vimrc` and
+vim-plug, storing plugins in `${XDG_DATA_HOME:-$HOME/.local/share}/remote-ssh/vim/plugged`.
+
+## Windows files and plugins
 
 - Entry points: `.vimrc` and `_vimrc`.
 - vim-plug: `$HOME/vimfiles/autoload/plug.vim`.
@@ -10,7 +17,7 @@
 
 ## Clipboard
 
-Normal yank/paste uses the system clipboard:
+On builds with clipboard support, the configuration requests the system clipboard:
 
 ```vim
 set clipboard=unnamed,unnamedplus
