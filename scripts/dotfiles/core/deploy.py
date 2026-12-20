@@ -646,7 +646,7 @@ def main():
     if sys.version_info < (3, 11):
         raise ValueError('Python 3.11+ is required.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'install-flyline'])
+    parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'install-flyline', 'integrate-wsl'])
     profiles = ('windows',) if os.environ.get('DOTFILES_WINDOWS_ADAPTER') == 'msys2' else ('linux', 'wsl', 'mac')
     parser.add_argument('--profile', required=True, choices=profiles)
     if sys.argv[1:2] != ['check-tools']:
@@ -655,7 +655,18 @@ def main():
         mode.add_argument('--apply', action='store_true')
     if sys.argv[1:2] == ['install-flyline']:
         parser.add_argument('--archive', type=Path)
+    if sys.argv[1:2] == ['integrate-wsl']:
+        parser.allow_abbrev = False
+        parser.description = 'Share Windows SSH settings with native WSL OpenSSH. Preview unless --apply.'
+        parser.add_argument('--config-only', action='store_true',
+                            help='link only config, config.d and known_hosts; keep keys separate')
     args = parser.parse_args()
+    if args.command == 'integrate-wsl':
+        if args.profile != 'wsl':
+            raise ValueError('integrate-wsl is only supported for the wsl profile.')
+        from wsl_integration import integrate
+        integrate(absolute(os.environ.get('HOME', ''), 'HOME'), args.apply, args.config_only)
+        return 0
     packages = profile_packages(args.profile)
     if args.command == 'check-tools':
         if args.profile == 'windows':
