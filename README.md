@@ -11,7 +11,7 @@ own HOME with GNU Stow.
 | Linux over SSH | `linux-remote` | [Portable session](docs/linux-remote.md), no Stow, Python or sudo required |
 | Your own Linux machine | `linux` | [Bash and Stow](docs/installation.md#linux), optional WezTerm |
 | Native Windows | `windows` | [PowerShell and psmux](docs/installation.md#native-windows) |
-| WSL | `wsl` | [Bash in the Linux HOME](docs/installation.md#wsl), WezTerm on Windows |
+| WSL | `wsl` | [Bash CLI in the Linux HOME](docs/installation.md#wsl), optional [Windows integration](docs/wsl.md) |
 | macOS | `mac` | [Zsh, fzf and tmux with TPM](docs/installation.md#macos) |
 
 ## Quick start: Linux remote

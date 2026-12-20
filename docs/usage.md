@@ -1,8 +1,13 @@
 # Everyday usage
 
-These are the Bash shortcuts for `linux` and `linux-remote`. Commands that
+These are the Bash shortcuts for `linux`, `wsl` and `linux-remote`. Commands that
 use optional programs need those programs installed. Start with
 [Linux over SSH](linux-remote.md) or [local installation](installation.md#linux).
+
+On [Windows PowerShell](packages/powershell.md#everyday-commands), use the same
+`dot status`, `rc`, `v`, `y`, `z`, `zi` and `cheats --print --query docker`
+commands. `cheats` always prints on Windows. [psmux](packages/psmux.md) uses
+the same prefix, splits, pane navigation and resize keys as tmux.
 
 ## Start and reload
 

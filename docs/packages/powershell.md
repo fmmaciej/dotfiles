@@ -8,12 +8,30 @@
   not load it again.
 - Bootstrap reads each PowerShell edition's `$PROFILE.CurrentUserAllHosts` to
   locate its profile directory; `$HOME\Documents` is not assumed.
-- The shared loader runs once per process and sources only numbered modules:
-  environment, PSReadLine/predictions, skim, Atuin, proxy, aliases, Git helper and prompt.
+- The shared loader runs once per process and sources only numbered modules.
+  Starship loads before the zoxide prompt hook.
+
+## Everyday commands
+
+```powershell
+dot status
+rc
+z project
+zi project
+cheats docker
+```
+
+`rc` reloads the aliases, navigation, [cheatsheet picker](navi.md#windows-powershell)
+and Git helper. Start a new PowerShell to reload prompt, line editor and
+history integrations. `z` uses zoxide; `zi` lists ranked matches in skim.
+Cancel to stay in the current directory. `y` changes directory on successful
+Yazi selection, and `v` starts Vim.
 
 ## Predictions and completion
 
 - PSReadLine supplies syntax highlighting and history suggestions.
+- Vi mode starts in Insert. `Esc` enters Command mode, `i` returns to Insert.
+  `Ctrl+R` is redo in Command mode and history search in Insert mode.
 - CompletionPredictor, an experimental module from the PowerShell project, adds
   suggestions from PowerShell's registered tab completers.
 - Predictions use `HistoryAndPlugin` with `ListView`; before the module is

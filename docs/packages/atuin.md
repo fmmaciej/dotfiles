@@ -2,6 +2,10 @@
 
 ## Linux and Linux over SSH
 
+Local Linux and WSL use the same Bash integration. Install Atuin 18.18+
+with bundled bash-preexec. When the hooks are missing, Bash keeps its own
+history and prints a warning. Check the backend after starting a fresh shell.
+
 Use `Ctrl+R` in Insert mode to search, then review the selected command
 at the prompt. In Flyline Normal mode `Ctrl+R` means redo. `ATUIN_NOBIND`
 leaves the Atuin binding disabled. Install Atuin before opening a fresh Bash;
@@ -20,7 +24,8 @@ printf '%s\n' "$REMOTE_SSH_HISTORY_BACKEND"  # remote Bash
 
 ## Windows history search
 
-- `Ctrl+R` opens Atuin in PowerShell and Nushell.
+- `Ctrl+R` opens Atuin in PowerShell Insert mode and Nushell. In PowerShell
+  Command mode it redoes an edit.
 - Selecting a command returns it to the prompt for review; it does not immediately
   execute it (`enter_accept = false`).
 - Up Arrow keeps the shell's normal behavior; no AI key bindings are enabled.

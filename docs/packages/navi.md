@@ -8,10 +8,24 @@ In the configured Bash, pick **List running containers**. `--print` returns
 `docker ps` for review. Without `--print`, Navi can execute the selection.
 `cheats` is a short name for `navi`.
 
-Install [locally on Linux](flyline.md#install-on-native-linux) or
+Install [locally on Linux](flyline.md#install-on-native-linux), [in WSL](../installation.md#wsl) or
 [through remote-ssh](../linux-remote.md#add-tools), then open a fresh Bash.
 `type navi` should identify the shell function, not just an executable.
 `command -v sk` should resolve the skim binary.
+
+## Windows PowerShell
+
+```powershell
+cheats docker
+cheats --print --query docker
+```
+
+Both open skim and **print** the selected example. `Esc` cancels. Windows
+links only the shared `.cheat` files, without installing Navi, fzf or a Bash
+adapter. The picker searches tags, descriptions and command text. It preserves
+multiline examples and leaves `<parameters>` literal. It never runs the
+snippet or its `$` suggestion providers. Some examples require Bash or
+Linux tools; use WSL for full Navi behavior.
 
 ## Add a cheatsheet
 

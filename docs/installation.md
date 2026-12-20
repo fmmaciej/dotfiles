@@ -100,10 +100,13 @@ For configuration only, run these from the checkout:
 ## WSL
 
 Work **inside WSL** in its own Linux HOME, with a separate checkout.
-WezTerm runs on Windows. Install Git, GNU Stow, Python 3.11+ with venv/pip,
-Bash 5.3, `bash-completion`, Starship, Atuin, fd, sd, skim (`sk`), ripgrep,
-bat, zoxide, Yazi, GNU tmux, Vim, OpenCode and curl using your distribution
-or upstream installers. [Prepare the renderer](#prepare-the-renderer).
+Any terminal works; neither WezTerm nor WSLg is required.
+Install Git, GNU Stow, Python 3.11+ with venv/pip,
+Bash 5.3, `bash-completion`, Starship, [Atuin 18.18+](packages/atuin.md),
+fd, sd, skim (`sk`), ripgrep, bat, zoxide, Navi, Yazi, GNU tmux, Vim,
+OpenCode and curl using your distribution or upstream installers.
+Use Linux binaries inside WSL; the tested pair is Navi 2.23.0 and skim 5.9.0.
+[Prepare the renderer](#prepare-the-renderer).
 
 ```sh
 ./scripts/dotfiles.sh check-tools --profile wsl
@@ -116,6 +119,10 @@ exec bash -l
 
 The two `install-flyline` commands are optional. See [Flyline on WSL](packages/flyline.md#install-on-wsl)
 for supported builds, offline archives and the Readline fallback. In Vim run `:PlugInstall`.
+
+To reuse Windows SSH settings and host names, see [Windows integration](wsl.md).
+This is a separate, optional step outside Stow.
+Check [Navi with skim](packages/navi.md) with `cheats --print --query docker`.
 
 ## macOS
 

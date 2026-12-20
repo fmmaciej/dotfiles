@@ -28,13 +28,13 @@ by [remote-ssh](https://github.com/fmmaciej/remote-ssh/tree/dotfiles-next).
 | [PowerShell 7, PSReadLine, CompletionPredictor](packages/powershell.md) | - | - | + | - | - |
 | [Nushell](packages/nushell.md) | + | - | + | - | - |
 | Finder | [skim](https://github.com/skim-rs/skim) | skim | skim | skim | [fzf](https://github.com/junegunn/fzf) |
-| [Navi](packages/navi.md) | + | + | - | - | - |
+| [Navi](packages/navi.md) | + | + | sheets only | + | - |
 | [WezTerm](packages/wezterm.md) | - | + | + | - | + |
 | [tmux](https://github.com/tmux/tmux) | host tmux | + | [psmux](packages/psmux.md) | + | + with TPM |
 | [Vim](packages/vim.md) | host Vim | + | + | + | + |
 | [Yazi](packages/yazi.md) | + | + | + | + | + |
 | [Atuin](packages/atuin.md) | + | + | + | + | - |
-| [zoxide](https://github.com/ajeetdsouza/zoxide) | + | + | - | + | - |
+| [zoxide](https://github.com/ajeetdsouza/zoxide) | + | + | + | + | - |
 | [Starship](https://starship.rs/) | + | + | + | + | - |
 | [OpenCode personal UI](packages/opencode.md) | - | - | + | + | + |
 | [EditorConfig](https://editorconfig.org/) linked in HOME | - | + | + | + | + |

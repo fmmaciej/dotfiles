@@ -41,6 +41,7 @@ No checkpoint files or automatic elevation are involved.
 | Stow package | Managed paths |
 | --- | --- |
 | `powershell` | `.config/powershell`, individual profile files at locations reported by `$PROFILE` |
+| `navi` | `.config/navi/cheats` only; PowerShell reads the shared sheets with skim |
 | `wezterm` | `.wezterm.lua`, `.config/wezterm` |
 | `wezterm-windows` | Native fonts, keys and psmux session launcher |
 | `psmux` | `.tmux.conf`, `.tmux` modules, theme and native psmux helpers |
@@ -57,7 +58,7 @@ Packages live under `packages/`. Yazi and Atuin inputs are composed into
 
 ## Tools and MSYS2 updates
 
-- Scoop main: Git, pwsh, MSYS2, Vim, Starship, Yazi, eza, skim, fd, bat,
+- Scoop main: Git, pwsh, MSYS2, Vim, Starship, Yazi, eza, skim, fd, bat, sd, zoxide,
   ripgrep, ffmpeg, 7zip, jq, poppler, psmux, OpenCode v2, Atuin and Nushell (`nu`).
 - Scoop extras: WezTerm.
 - Missing Scoop packages are installed; existing packages are updated. Already

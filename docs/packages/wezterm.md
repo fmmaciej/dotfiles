@@ -5,7 +5,7 @@
 The local `linux` profile links the [shared configuration](../../packages/wezterm/.wezterm.lua)
 and renders `colors.lua`. Install WezTerm separately if you use it.
 The SSH profile does not install a terminal or change your client's settings;
-WSL uses the Windows terminal configuration. On Fedora 45, only the Lua
+WSL can optionally run in WezTerm on Windows. On Fedora 45, only the Lua
 palette was verified; the graphical application was unavailable.
 
 ## Windows startup
