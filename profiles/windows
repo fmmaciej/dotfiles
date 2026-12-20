@@ -1,5 +1,6 @@
 common
 powershell
+navi
 nushell
 vim
 vim-windows

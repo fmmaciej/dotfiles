@@ -5,7 +5,7 @@ programs=(
   bash git stow python3 curl
   starship atuin
   fd sd sk rg bat
-  zoxide yazi
+  zoxide yazi navi
   tmux vim opencode
 )
 

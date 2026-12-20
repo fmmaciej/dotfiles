@@ -131,6 +131,12 @@ class DeploymentTests(unittest.TestCase):
                 opencode = self.home / '.config/opencode/plugins/personal-ui/vendor/LICENSE'
                 self.assertEqual(opencode.is_symlink(), profile != 'linux')
                 self.assertEqual((self.home / '.local/bin/wsl-open').is_symlink(), profile == 'wsl')
+                navi = self.home / '.config/navi'
+                self.assertEqual((navi / 'cheats/docker.cheat').is_symlink(), profile != 'mac')
+                for adapter in ('init.bash', 'bin/navi', 'bin/fzf'):
+                    self.assertEqual((navi / adapter).is_symlink(), profile in ('linux', 'wsl'))
+                if profile == 'wsl':
+                    self.assertFalse((self.home / '.wezterm.lua').exists())
                 if profile == 'linux':
                     self.assertTrue((self.home / '.bashrc').is_symlink())
                     self.assertFalse((self.home / '.tmux/platform.conf').exists())

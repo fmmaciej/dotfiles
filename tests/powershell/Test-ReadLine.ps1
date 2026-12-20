@@ -42,12 +42,14 @@ function Import-Module {
 }
 
 function Set-PSReadLineOption {
-    param([string] $PredictionSource, [string] $PredictionViewStyle)
+    param([string] $PredictionSource, [string] $PredictionViewStyle, [string] $EditMode)
+    if ($EditMode) { $script:EditMode = $EditMode; return }
     $script:PredictionOptions = @{} + $PSBoundParameters
 }
 
 function Set-PSReadLineKeyHandler {
-    param([string] $Chord, [string] $Function, [string] $BriefDescription, [string] $LongDescription, [scriptblock] $ScriptBlock)
+    param([string] $Chord, [string] $Function, [string] $BriefDescription, [string] $LongDescription, [scriptblock] $ScriptBlock, [string] $ViMode)
+    if ($ViMode -eq 'Command') { $Chord = "Command:$Chord" }
     $script:KeyHandlers[$Chord] = @{} + $PSBoundParameters
 }
 
@@ -85,6 +87,8 @@ $Skim = Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps
 Assert-True ($script:Imports -contains 'PSReadLine' -and $script:Imports -contains 'CompletionPredictor') 'Both modules must load'
 Assert-True ($script:PredictionOptions.PredictionSource -eq 'HistoryAndPlugin' -and $script:PredictionOptions.PredictionViewStyle -eq 'ListView') 'Enable completion/history suggestions in list view'
 Assert-True ($script:KeyHandlers['Tab'].Function -eq 'MenuComplete') 'Tab must open the completion menu'
+Assert-True ($script:EditMode -eq 'Vi' -and $script:KeyHandlers['Command:Ctrl+r'].Function -eq 'Redo') 'Vi command mode must keep redo separate from history'
+Assert-True ($script:KeyHandlers['RightArrow'].Function -eq 'ForwardChar') 'Right arrow should accept inline predictions in insert mode'
 Assert-True ($script:KeyHandlers['Ctrl+r'].BriefDescription -eq 'SkimHistory') 'Ctrl+R must stay assigned to skim'
 Assert-True ($script:KeyHandlers['Ctrl+t'].BriefDescription -eq 'SkimFiles') 'Ctrl+T must stay assigned to skim'
 Assert-True (-not $script:KeyHandlers.ContainsKey('F2')) 'Leave the native prediction-view toggle intact'
@@ -95,7 +99,7 @@ $script:PredictionOptions = $null
 . $ReadLine
 . $Skim
 Assert-True ($script:PredictionOptions.PredictionSource -eq 'HistoryAndPlugin') 'Predictions must not depend on skim'
-Assert-True ($script:KeyHandlers.Count -eq 1 -and $script:KeyHandlers.ContainsKey('Tab')) 'Missing skim must not alter predictor setup'
+Assert-True ($script:KeyHandlers.ContainsKey('Tab') -and -not $script:KeyHandlers.ContainsKey('Ctrl+r')) 'Missing skim must not alter predictor setup'
 
 $script:AvailableModules.CompletionPredictor = $false
 $script:Imports.Clear()

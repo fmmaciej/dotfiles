@@ -8,11 +8,19 @@ Remove-Item Alias:y -Force -ErrorAction SilentlyContinue
 
 Set-Alias -Name v -Value vim -Scope Global
 
+# Reload definitions without wrapping the prompt or attaching history hooks again.
+function global:rc {
+    foreach ($File in '40-aliases.ps1', '45-cheats.ps1', '50-dotfiles.ps1', '95-zoxide.ps1') {
+        . (Join-Path $HOME ".config/powershell/$File")
+    }
+}
+
 # Keep the chosen Yazi directory in the calling shell, including paths with spaces.
 function global:y {
     $CwdFile = [System.IO.Path]::GetTempFileName()
     try {
         & yazi @args --cwd-file $CwdFile
+        if ($LASTEXITCODE -ne 0) { return }
         $Directory = Get-Content -LiteralPath $CwdFile -Raw -Encoding utf8
         if (-not [string]::IsNullOrWhiteSpace($Directory)) {
             Set-Location -LiteralPath $Directory.TrimEnd("`r", "`n")

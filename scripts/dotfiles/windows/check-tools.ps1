@@ -2,7 +2,7 @@
 $Programs = @(
     'scoop', 'git', 'pwsh', 'msys2',
     'wezterm', 'psmux', 'vim', 'starship', 'yazi', 'opencode', 'atuin', 'nu',
-    'sk', 'fd', 'rg', 'bat', 'eza',
+    'sk', 'fd', 'rg', 'sd', 'bat', 'eza', 'zoxide',
     'ffmpeg', 'ffprobe', '7z', 'jq', 'pdftoppm'
 )
 $Missing = $false

@@ -1,6 +1,7 @@
 common
 bash
 flyline
+navi
 vim
 tmux
 tmux-wsl

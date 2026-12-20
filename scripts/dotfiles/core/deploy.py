@@ -348,6 +348,9 @@ def stow(group, action, simulate):
         options += ['--ignore=^Documents$']
     if directory == PACKAGES and package == 'vim' and action.endswith('windows'):
         options += ['--ignore=^\\.vim$']
+    if directory == PACKAGES and package == 'navi' and action.endswith('windows'):
+        # PowerShell reads the shared sheets directly with skim.
+        options += [r'--ignore=^\.config/navi/(bin|init\.bash)$']
     if directory == PACKAGES and package == 'bash' and action.endswith('-linux'):
         # Keep the WSL helper at its existing source path for installed WSL links.
         options += [r'--ignore=^\.local/bin/wsl-open$']

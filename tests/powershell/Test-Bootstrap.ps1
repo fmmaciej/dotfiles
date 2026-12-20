@@ -60,12 +60,17 @@ try {
     }
     Ensure-Scoop
     Ensure-WindowsTools
-    Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'install *' }).Count -eq 20) 'Expected 20 missing packages to be installed'
+    $Installed = @($script:ScoopCalls | Where-Object { $_ -like 'install *' } | ForEach-Object { $_.Substring(8) })
+    foreach ($Name in 'zoxide', 'sd', 'skim') {
+        Assert-True ($Installed -contains $Name) "Missing CLI package: $Name"
+    }
+    Assert-True ($Installed -notcontains 'navi' -and $Installed -notcontains 'fzf') 'Windows cheats must use skim alone'
     Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'update *' }).Count -eq 0) 'New packages do not need another update'
     Assert-True (@($script:ScoopCalls | Where-Object { $_ -eq 'bucket add extras' }).Count -eq 1) 'Expected one extras bucket addition'
     $script:ScoopCalls.Clear()
     Ensure-WindowsTools
-    Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'update *' }).Count -eq 20) 'Rerun must ask Scoop to update all existing packages, including already current ones'
+    $Updated = @($script:ScoopCalls | Where-Object { $_ -like 'update *' } | ForEach-Object { $_.Substring(7) })
+    Assert-True (-not (Compare-Object $Installed $Updated)) 'Rerun must update every previously installed package'
     Assert-True ($script:ScoopCalls -contains 'update opencode') 'OpenCode must participate in Scoop install/update'
     Assert-True ($script:ScoopCalls -contains 'update atuin' -and $script:ScoopCalls -contains 'update nu') 'Atuin and optional Nushell must participate in Scoop install/update'
     Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'install *' -or $_ -like 'bucket *' }).Count -eq 0) 'Rerun must not reinstall packages or re-add extras'
@@ -216,10 +221,13 @@ try {
     $global:DotfilesTestYaziDirectory = Join-Path $Fixture 'chosen directory with spaces'
     New-Item -ItemType Directory -Path $global:DotfilesTestYaziDirectory | Out-Null
     function global:yazi {
+        $global:LASTEXITCODE = if ($args[0] -eq 'cancel') { 130 } else { 0 }
         $Position = [array]::IndexOf($args, '--cwd-file')
         [IO.File]::WriteAllText($args[$Position + 1], $global:DotfilesTestYaziDirectory + "`n")
     }
     . (Join-Path $Repository 'packages/powershell/.config/powershell/40-aliases.ps1')
+    y cancel
+    Assert-True ((Get-Location).Path -eq $OriginalLocation.Path) 'Failed Yazi must ignore a stale selection'
     y 'synthetic input with spaces'
     Assert-True ((Get-Location).Path -eq $global:DotfilesTestYaziDirectory) 'y did not keep the chosen directory'
     Set-Location -LiteralPath $OriginalLocation.Path
@@ -260,7 +268,7 @@ try {
     $global:DotfilesTestMissingCommand = 'sk'
     $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
     Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match '^MISSING  sk ')) 'Missing-command check should fail with code 1'
-    foreach ($Name in @('opencode', 'atuin', 'nu')) {
+    foreach ($Name in @('opencode', 'atuin', 'nu', 'zoxide', 'sd')) {
         $global:DotfilesTestMissingCommand = $Name
         $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
         Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match "^MISSING  $Name ")) 'Missing native commands must fail the availability-only check'
