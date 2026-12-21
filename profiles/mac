@@ -1,6 +1,8 @@
 common
 zsh
 zsh-mac
+bat
+eza
 vim
 wezterm
 wezterm-mac

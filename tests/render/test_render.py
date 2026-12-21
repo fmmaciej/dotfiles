@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import plistlib
 import tempfile
 import tomllib
 import unittest
@@ -13,19 +14,67 @@ COLOR_SOURCE = ROOT / 'packages/common/.config/dotfiles/colors/vscode-dark-moder
 
 
 class RendererTests(unittest.TestCase):
+    def test_packages_ship_the_selected_palette(self):
+        for path, expected in renderer.packaged_colors(ROOT / 'packages').items():
+            with self.subTest(path=path):
+                self.assertEqual(path.read_text(), expected,
+                                 'Run python3 scripts/dotfiles/core/render-config.py --refresh-colors')
+        config = tomllib.loads((ROOT / 'packages/starship/.config/starship.toml').read_text())
+        self.assertEqual(config['palette'], 'dotfiles')
+
     def test_shared_colors_are_deterministic_and_reach_every_format(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             (directory / 'active').write_text('custom\n')
-            (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace('#007acc', '#123456'))
+            (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace(
+                '#007acc', '#123456').replace('#9cdcfe', '#abcdef'))
             (directory / 'unused.toml').write_text('not valid TOML')
-            formats = ('lua', 'tmux', 'json')
+            formats = ('lua', 'tmux', 'json', 'starship', 'skim', 'atuin', 'yazi')
             result = renderer.render_colors(directory, formats)
             self.assertEqual(result, renderer.render_colors(directory, formats))
             self.assertIn('accent = "#123456"', result['lua'])
             self.assertIn('set -g @accent "#123456"', result['tmux'])
             self.assertEqual(json.loads(result['json'])['accent'], '#123456')
             self.assertEqual(json.loads(result['json'])['active_fg'], '#ffffff')
+            self.assertEqual(tomllib.loads(result['starship'])['palettes']['dotfiles']['blue'], '#abcdef')
+            self.assertIn('prompt:##abcdef', result['skim'])
+            self.assertRegex(result['skim'], r'^# [^\n]+\n--color=[^\s]+\n$')
+            atuin = tomllib.loads(result['atuin'])
+            self.assertEqual(atuin['colors']['Title'], '#abcdef')
+            yazi = tomllib.loads(result['yazi'])
+            self.assertEqual(yazi['mgr']['cwd']['fg'], '#abcdef')
+            self.assertEqual(yazi['mode']['normal_main']['bg'], '#123456')
+            self.assertNotIn('filetype', yazi)
+
+    def test_editor_colors_follow_the_same_tokens_and_selection(self):
+        colors = tomllib.loads(COLOR_SOURCE.read_text())
+        colors['brights'][2] = '#abcdef'
+        colors.update(selection_foreground='#012345', selection_background='#fedcba')
+        output = renderer.editor_colors(colors, ('flyline', 'psreadline'))
+        flyline = dict(line.split('=', 1) for line in output['flyline'].splitlines())
+        powershell = json.loads(output['psreadline'])
+        self.assertEqual(flyline['recognised-command'], '#abcdef')
+        for bash, ps in [('recognised-command', 'Command'), ('unrecognised-command', 'Error'),
+                         ('double-quoted-text', 'String'), ('env-var', 'Variable'), ('comment', 'Comment')]:
+            self.assertEqual(flyline[bash], powershell[ps])
+        self.assertEqual(flyline['selected-text'], '#012345 on #fedcba')
+        self.assertEqual(powershell['Selection'], '\x1b[38;2;1;35;69;48;2;254;220;186m')
+
+    def test_vim_bat_and_opencode_share_syntax_colors_with_a_custom_set(self):
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / 'active').write_text('custom\n')
+            (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace('#dcdcaa', '#123456'))
+            result = renderer.render_colors(directory, ('vim', 'bat', 'eza', 'opencode'))
+            self.assertIn('highlight Function guifg=#123456', result['vim'])
+            theme = plistlib.loads(result['bat'].encode())
+            function, = [rule for rule in theme['settings'] if 'entity.name.function' in rule.get('scope', '')]
+            self.assertEqual(function['settings']['foreground'], '#123456')
+            opencode = json.loads(result['opencode'])['base']
+            self.assertEqual(opencode['syntax']['function'], function['settings']['foreground'])
+            self.assertEqual(opencode['background']['selection'], theme['settings'][0]['settings']['selection'])
+            self.assertEqual(opencode['text']['feedback']['warning']['base'], '#123456')
+            self.assertIn('source: {foreground: "#123456"}', result['eza'])
 
     def test_shared_colors_reject_invalid_hex_and_wrong_ansi_length(self):
         source = COLOR_SOURCE.read_text()

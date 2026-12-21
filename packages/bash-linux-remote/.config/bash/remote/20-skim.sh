@@ -4,6 +4,12 @@ ensure_this_file_sourced
 
 if [[ -n "${BASH_VERSION:-}" && $- == *i* && -n "${REMOTE_SSH_HISTORY_BACKEND+x}" ]]; then return 0; fi
 
+_dotfiles_skim_colors="$(remote_ssh_dotfiles_config_file skim .config/skim/dotfiles.colors)" || _dotfiles_skim_colors=''
+if [[ -z ${SKIM_OPTIONS_FILE+x} && -n $_dotfiles_skim_colors ]]; then
+  export SKIM_OPTIONS_FILE="$_dotfiles_skim_colors"
+  export _REMOTE_SSH_OWNED_SKIM_OPTIONS_FILE="$SKIM_OPTIONS_FILE"
+fi
+
 have sk || return 0
 
 : "${SKIM_DEFAULT_OPTIONS:=--height=40% --reverse --border}"

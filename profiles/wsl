@@ -1,7 +1,10 @@
 common
 bash
 flyline
+skim
 navi
+bat
+eza
 vim
 tmux
 tmux-wsl

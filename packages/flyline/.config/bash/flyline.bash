@@ -12,6 +12,13 @@ _dotfiles_flyline_settings() {
     builtin flyline suggestions --auto-suggest false --auto-suggest-inline false --use-flycomp false &&
     builtin flyline history --backend bash || return 1
 
+  # One literal NAME=STYLE per line, including styles with spaces.
+  local palette="${BASH_SOURCE[0]%/*}/flyline.colors"
+  local -a styles
+  if [[ -f $palette && -r $palette ]] && mapfile -t styles < "$palette" && ((${#styles[@]})); then
+    builtin flyline set-style "${styles[@]}" || printf 'dotfiles: Flyline rejected the color settings.\n' >&2
+  fi
+
   local vi_action='' emacs_action=''
   if [[ $_DOTFILES_HISTORY_BACKEND == atuin ]]; then
     if [[ -z ${ATUIN_NOBIND:-} ]]; then

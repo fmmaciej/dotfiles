@@ -3,6 +3,8 @@
 " VimPlug bootstrap
 let s:remote = get(g:, 'dotfiles_vim_remote', 0)
 if s:remote
+  " -u does not populate MYVIMRC. Reload this checkout, never the account vimrc.
+  let $MYVIMRC = expand('<sfile>:p')
   set encoding=utf-8
   for s:ordinary_path in [expand('~/.vim'), expand('~/.vim/after')]
     execute 'set runtimepath-=' . fnameescape(s:ordinary_path)
@@ -61,6 +63,10 @@ endif
 let g:airline_theme = 'codedark'
 " dziedziczenie tła:
 hi Normal guibg=NONE ctermbg=NONE
+let s:palette = s:runtime_dir . '/dotfiles-colors.vim'
+if filereadable(s:palette)
+  execute 'source ' . fnameescape(s:palette)
+endif
 
 " Podstawy
 set nocompatible
@@ -106,8 +112,10 @@ if !has('nvim')
   let &t_SI = "\e[5 q"
 endif
 
-" F2 = tryb bezpiecznego wklejania z zewnątrz (Cmd+V)
-set pastetoggle=<F2>
+" Neovim handles bracketed paste and no longer supports pastetoggle.
+if !has('nvim')
+  set pastetoggle=<F2>
+endif
 
 " Timeouty dla ESC
 if s:remote
@@ -125,6 +133,6 @@ set listchars=tab:»\ ,trail:·,extends:>,precedes:<,space:·
 
 " Mapy
 let mapleader=","
-nnoremap <leader>s :source $MYVIMRC<CR>
+nnoremap <leader>s :execute 'source ' . fnameescape($MYVIMRC)<CR>
 nnoremap <F5> "=strftime("%c")<CR>P
 inoremap <F5> <C-R>=strftime("%c")<CR>

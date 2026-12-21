@@ -11,3 +11,6 @@ show_help = false
 show_preview = true
 show_tabs = false
 exit_mode = "return-original"
+
+[theme]
+name = "dotfiles"

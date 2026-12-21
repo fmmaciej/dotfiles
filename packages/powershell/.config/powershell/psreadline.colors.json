@@ -1,0 +1,21 @@
+{
+  "Command": "#b5cea8",
+  "Error": "#f44747",
+  "Default": "#d4d4d4",
+  "String": "#d7ba7d",
+  "Variable": "#9cdcfe",
+  "Keyword": "#c586c0",
+  "Parameter": "#4ec9b0",
+  "Type": "#4ec9b0",
+  "Member": "#9cdcfe",
+  "Number": "#d7ba7d",
+  "Operator": "#d4d4d4",
+  "Comment": "#858585",
+  "ContinuationPrompt": "#858585",
+  "Emphasis": "#dcdcaa",
+  "InlinePrediction": "#858585",
+  "ListPrediction": "#9cdcfe",
+  "ListPredictionTooltip": "#858585",
+  "Selection": "\u001b[38;2;212;212;212;48;2;38;79;120m",
+  "ListPredictionSelected": "\u001b[38;2;212;212;212;48;2;38;79;120m"
+}

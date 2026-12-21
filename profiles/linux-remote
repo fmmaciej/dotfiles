@@ -1,7 +1,10 @@
 common
 bash
 bash-linux-remote
+skim
 navi
+bat
+eza
 starship
 tmux
 atuin

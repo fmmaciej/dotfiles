@@ -43,7 +43,8 @@ local config = wezterm.config_builder()
 
 -- paleta + zmienne środowiskowe dla narzędzi terminalowych
 config.colors = colors
-config.set_environment_variables = theme.env()
+local palette = theme.env()
+config.set_environment_variables = palette
 
 -- ======================
 -- Focus mode (minimalny tryb)
@@ -74,8 +75,8 @@ wezterm.on("update-right-status", function(window, _)
 
   if focus_on then
     table.insert(parts, wezterm.format({
-      { Foreground = { Color = "#87cefa" } }, { Text = " [FOCUS] " },
-      { Foreground = { Color = "#808080" } }, { Text = "│" },
+      { Foreground = { Color = colors.brights[5] } }, { Text = " [FOCUS] " },
+      { Foreground = { Color = palette.THEME_DIM_FG } }, { Text = "│" },
     }))
   end
 
@@ -85,13 +86,13 @@ wezterm.on("update-right-status", function(window, _)
     local pct = math.floor((b.state_of_charge or 0) * 100 + 0.5)
     local icon = (b.state == "Charging") and "⚡"
       or (pct <= 15 and "🪫" or "🔋")
-    local col  = (pct <= 15 and "#ff5555")
-      or (pct <= 30 and "#f1fa8c")
-      or "#e0e0e0"
+    local col  = (pct <= 15 and colors.brights[2])
+      or (pct <= 30 and colors.brights[4])
+      or colors.foreground
 
     table.insert(parts, wezterm.format({
       { Foreground = { Color = col } }, { Text = (" " .. icon .. " " .. pct .. "% ") },
-      { Foreground = { Color = "#808080" } }, { Text = "│" },
+      { Foreground = { Color = palette.THEME_DIM_FG } }, { Text = "│" },
     }))
   end
 

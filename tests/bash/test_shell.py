@@ -100,6 +100,44 @@ EOS''')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("preexec hooks are unavailable", r.stderr)
 
+    def test_isolated_atuin_theme_never_replaces_files_or_redirects_history(self):
+        remote = REPO / "packages/bash-linux-remote/.config/bash/remote/23-atuin.sh"
+        package = REPO / "packages/atuin"
+        data = self.home / "state with spaces"
+        isolated = data / "remote-ssh/atuin"
+        theme = isolated / "themes/dotfiles.toml"
+        self.command("atuin", "exit 1")
+        script = '''
+            remote_ssh_dotfiles_config_file() {
+                [[ $1 == atuin && -r "$PACKAGE/$2" ]] && printf '%s\\n' "$PACKAGE/$2"
+            }
+            source "$1"
+            printf '%s|%s' "${ATUIN_HOME:-}" "${ATUIN_DB_PATH:-}"
+        '''
+
+        def start(policy, request="atuin"):
+            env = self.env | {"REMOTE_SSH_ATUIN_HISTORY": policy, "REMOTE_SSH_HISTORY_REQUEST": request,
+                              "PACKAGE": str(package), "XDG_DATA_HOME": str(data), "ATUIN_DB_PATH": "original"}
+            result = subprocess.run(["/bin/bash", "--noprofile", "--norc", "-ic", script, "_", remote],
+                                    cwd=self.start, env=env, text=True, capture_output=True, check=True)
+            self.assertEqual(result.stdout, f"{isolated}|" if policy == "isolated" else "|original")
+
+        start("shared")
+        start("isolated", "bash")
+        self.assertFalse(isolated.exists())
+        start("isolated")
+        start("isolated")
+        self.assertEqual(theme.readlink(), package / ".config/atuin/themes/dotfiles.toml")
+        theme.unlink()
+        theme.write_text("custom theme")
+        start("isolated")
+        self.assertEqual(theme.read_text(), "custom theme")
+        theme.unlink()
+        theme.parent.rmdir()
+        theme.parent.symlink_to(self.start)
+        start("isolated")
+        self.assertFalse((self.start / "dotfiles.toml").is_symlink())
+
     def test_dot_uses_the_home_checkout_from_another_directory(self):
         self.command("git", "printf '%s\\n' \"$@\"")
         r = self.bash("dot status")
@@ -123,12 +161,71 @@ exit "${MOCK_EXIT:-0}"''')
 
     def test_navi_scopes_skim_and_shared_cheats_to_the_picker(self):
         (self.home / ".config/navi").symlink_to(REPO / "packages/navi/.config/navi")
+        (self.home / ".config/skim").symlink_to(REPO / "packages/skim/.config/skim")
+        colors = str(self.home / ".config/skim/dotfiles.colors")
         self.command("navi", '[[ $NAVI_FINDER == fzf ]] && fzf --expect=enter')
-        self.command("sk", 'printf "%s\\n" "$*"')
-        r = self.bash('source ~/.bashrc; navi; echo "$NAVI_PATH"; ! type -P fzf')
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.splitlines(), [
-            "--bind=enter:accept(enter)", str(self.home / ".config/navi/cheats")])
+        self.command("sk", 'printf "%s\\n" "$*" "$SKIM_OPTIONS_FILE" "$SKIM_DEFAULT_OPTIONS"')
+        for extra in ({}, {"SKIM_OPTIONS_FILE": "user options", "SKIM_DEFAULT_OPTIONS": "--print-query"}):
+            r = self.bash('source ~/.bashrc; navi; echo "$NAVI_PATH"; sk direct; ! type -P fzf', extra=extra)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(r.stdout.splitlines(), [
+                "--bind=enter:accept(enter)", colors, "--height=40% --reverse --border",
+                str(self.home / ".config/navi/cheats"), "direct", extra.get("SKIM_OPTIONS_FILE", colors),
+                extra.get("SKIM_DEFAULT_OPTIONS", "--height=40% --reverse --border")])
+
+    def test_remote_file_colors_follow_selection_and_keep_cache_outside_checkout(self):
+        script = '''
+            remote_ssh_dotfiles_has_package() { return 1; }
+            remote_ssh_dotfiles_config_file() {
+                [[ $1 == common || $SELECTED == yes ]] || return 1
+                printf '%s/packages/%s/%s\\n' "$REMOTE_SSH_DOTFILES_DIR" "$1" "$2"
+            }
+            source "$1" --linux-remote
+            printf '%s|%s|%s|%s' "$BAT_CONFIG_DIR" "$BAT_CACHE_PATH" "$BAT_THEME" "$EZA_CONFIG_DIR"
+        '''
+        env = self.env | {"REMOTE_SSH_DOTFILES_DIR": str(REPO), "SELECTED": "yes"}
+
+        def start(**extra):
+            return subprocess.run(["/bin/bash", "-c", script, "_", RC], cwd=self.start, env=env | extra,
+                                  check=True, text=True, capture_output=True).stdout
+
+        cache = self.home / ".cache/remote-ssh/bat"
+        bat = REPO / "packages/bat/.config/bat"
+        eza = REPO / "packages/eza/.config/eza"
+        self.assertEqual(start(), f"{bat}|{cache}|ansi|{eza}")
+        self.assertFalse(cache.exists())
+        self.assertEqual(start(SELECTED="no"), "|||")
+        self.assertEqual(start(BAT_THEME="Nord", EZA_CONFIG_DIR="custom"), "||Nord|custom")
+        cache.mkdir(parents=True)
+        (cache / "syntaxes.bin").touch()
+        themes = cache / "themes.bin"
+        themes.touch()
+        modified = (bat / "themes/Dotfiles.tmTheme").stat().st_mtime
+        os.utime(themes, (modified + 5, modified + 5))
+        self.assertEqual(start(), f"{bat}|{cache}|Dotfiles|{eza}")
+        os.utime(themes, (modified - 5, modified - 5))
+        self.assertEqual(start(), f"{bat}|{cache}|ansi|{eza}")
+
+    def test_remote_skim_uses_selected_checkout_and_preserves_user_options(self):
+        remote = REPO / "packages/bash-linux-remote/.config/bash/remote/20-skim.sh"
+        colors = REPO / "packages/skim/.config/skim/dotfiles.colors"
+        script = '''
+            ensure_this_file_sourced() { :; }
+            have() { :; }
+            remote_ssh_dotfiles_config_file() {
+              [[ $SELECTED == "$1" && -r "$2" ]] && printf '%s\\n' "$PWD/$2"
+            }
+            source "$1"
+            printf '%s|%s|%s' "$SKIM_OPTIONS_FILE" "$_REMOTE_SSH_OWNED_SKIM_OPTIONS_FILE" "$_dotfiles_skim_colors"
+        '''
+        for selected, user, expected in (("skim", None, f"{colors}|{colors}|{colors}"),
+                                         ("skim", "private", f"private||{colors}"), ("other", None, "||")):
+            env = self.env | {"SELECTED": selected}
+            if user:
+                env["SKIM_OPTIONS_FILE"] = user
+            result = subprocess.run(["/bin/bash", "-c", script, "_", remote], cwd=REPO / "packages/skim",
+                                    env=env, check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout, expected)
 
     def test_yazi_empty_selection_preserves_directory(self):
         self.command("yazi", "exit 0")

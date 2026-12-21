@@ -34,6 +34,8 @@ $Fixture = Join-Path ([IO.Path]::GetTempPath()) ('dotfiles-skim-test-' + [guid]:
 $SavedLocation = Get-Location
 $SavedCommand = $env:SKIM_DEFAULT_COMMAND
 $SavedOptions = $env:SKIM_DEFAULT_OPTIONS
+$SavedFile = $env:SKIM_OPTIONS_FILE
+$SavedHome = $HOME
 $script:BatAvailable = $true
 $script:Handler = $null
 
@@ -79,7 +81,18 @@ try {
     $Directory = Join-Path $Fixture 'caller directory with spaces'
     New-Item -ItemType Directory -Path $Directory -Force | Out-Null
     Set-Location -LiteralPath $Directory
-    . (Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps1')
+    Set-Variable HOME $Directory -Force
+    $Colors = Join-Path $HOME '.config/skim/dotfiles.colors'
+    New-Item -ItemType File -Path $Colors -Force | Out-Null
+    $env:SKIM_OPTIONS_FILE = $null
+    $env:SKIM_DEFAULT_OPTIONS = $null
+    $ModulePath = Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps1'
+    . $ModulePath
+    Assert-True ($env:SKIM_OPTIONS_FILE -eq $Colors) 'Use the shared palette by default'
+    $env:SKIM_OPTIONS_FILE = 'personal options'
+    $env:SKIM_DEFAULT_OPTIONS = '--reverse'
+    . $ModulePath
+    Assert-True ($env:SKIM_OPTIONS_FILE -eq 'personal options' -and $env:SKIM_DEFAULT_OPTIONS -eq '--reverse') 'Preserve user options on reload'
     Assert-True ($null -ne $script:Handler) 'Ctrl+T was not registered'
     $Body = $script:Handler.ToString()
     Assert-True ($Body.Contains('[Diagnostics.Process]::new()')) 'Ctrl+T must use a direct process'
@@ -133,6 +146,8 @@ try {
     Assert-True ([DotfilesSkimTestReadLine]::Buffer -eq "vim ' leading and trailing spaces ' --readonly") 'Strip newlines only, not spaces in file names'
     Write-Output 'PASS: direct skim process, console handles, arguments, UTF-8/quoting, cursor insertion, cancellation, startup failure, cleanup and prompt redraw'
 } finally {
+    Set-Variable HOME $SavedHome -Force
+    $env:SKIM_OPTIONS_FILE = $SavedFile
     Set-Location -LiteralPath $SavedLocation.Path
     $env:SKIM_DEFAULT_COMMAND = $SavedCommand
     $env:SKIM_DEFAULT_OPTIONS = $SavedOptions

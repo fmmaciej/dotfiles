@@ -15,7 +15,7 @@ fi
 # Navi owns its picker settings. Global skim defaults can change its output
 # protocol (for example --select-1 or --print-query), so do not import them.
 # Navi's own finder overrides are already supplied as literal CLI arguments.
-export SKIM_DEFAULT_OPTIONS="--height=40% --reverse --border" SKIM_OPTIONS_FILE=""
+export SKIM_DEFAULT_OPTIONS="--height=40% --reverse --border" SKIM_OPTIONS_FILE="${DOTFILES_NAVI_COLORS:-}"
 
 args=()
 expect=""

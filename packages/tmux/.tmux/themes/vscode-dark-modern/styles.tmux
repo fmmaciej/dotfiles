@@ -1,7 +1,12 @@
-# Remote sessions use the package defaults, never a palette from ordinary HOME.
+# Local Stow renders the palette. Portable sessions ship the same output.
 %if "#{==:#{REMOTE_SSH_TMUX_SHELL},}"
-if-shell 'test -r "$HOME/.config/dotfiles/colors.tmux"' {
-    source-file ~/.config/dotfiles/colors.tmux
+source-file -q ~/.config/dotfiles/colors.tmux
+%else
+source-file "$DOTFILES_TMUX_HOME/.tmux/remote-colors.tmux"
+%endif
+
+# Test after source-file has run, not at config parse time.
+if-shell -F "#{@accent}" {
     set -gF status-style "fg=#{@fg},bg=#{@bg}"
     setw -gF window-status-style "fg=#{@dimfg},bg=#{@bg}"
     setw -gF window-status-current-style "fg=#{@active_fg},bg=#{@accent},bold"
@@ -11,4 +16,3 @@ if-shell 'test -r "$HOME/.config/dotfiles/colors.tmux"' {
     set -gF mode-style "fg=#{@fg},bg=#{@surface}"
     set -gF clock-mode-colour "#{@accent}"
 }
-%endif

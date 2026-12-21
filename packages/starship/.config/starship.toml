@@ -1,4 +1,15 @@
 format = "$time $username$hostname $directory$git_branch$git_status\n$python$character"
+palette = "dotfiles"
+
+# BEGIN generated palette
+[palettes.dotfiles]
+blue = "#9cdcfe"
+yellow = "#dcdcaa"
+red = "#f44747"
+green = "#b5cea8"
+white = "#d4d4d4"
+magenta = "#c586c0"
+# END generated palette
 
 [directory]
 format = "[$path]($style)"

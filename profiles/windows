@@ -1,6 +1,9 @@
 common
 powershell
+skim
 navi
+bat
+eza
 nushell
 vim
 vim-windows

@@ -17,6 +17,25 @@ test("global CLI configuration enables the local TUI-only package", () => {
   assert.equal(config.permissions, undefined)
 })
 
+test("the selected CLI theme supplies a complete dark palette and resolvable color references", () => {
+  const { name, mode } = config.theme
+  const theme = JSON.parse(readFileSync(new URL(`opencode/.config/opencode/themes/${name}.json`, root), "utf8"))
+  assert.equal(mode, "dark")
+  const { hue } = theme[mode]
+  for (const key of ["gray", "red", "orange", "yellow", "green", "cyan", "blue", "purple", ...theme.base.categorical]) {
+    for (let step = 100; step <= 900; step += 100) assert.match(hue[key][step], /^#[\da-f]{6}$/i)
+  }
+  const tokens = { ...theme.base, hue }
+  for (const key of ["accent", "neutral", "interactive"]) assert.ok(hue[key])
+  function checkReferences(value) {
+    if (typeof value === "object") return Object.values(value).forEach(checkReferences)
+    if (!value.startsWith("$")) return
+    const target = value.slice(1).split(".").reduce((node, key) => node?.[key], tokens)
+    assert.ok(target, `Missing theme reference: ${value}`)
+  }
+  checkReferences(tokens)
+})
+
 test("keybinds retain the existing leader and resolve native tab conflicts", () => {
   assert.equal(config.keybinds.leader, "ctrl+b")
   assert.equal(config.keybinds["input.line.home"], "home")

@@ -42,8 +42,9 @@ function Import-Module {
 }
 
 function Set-PSReadLineOption {
-    param([string] $PredictionSource, [string] $PredictionViewStyle, [string] $EditMode)
+    param([string] $PredictionSource, [string] $PredictionViewStyle, [string] $EditMode, [hashtable] $Colors)
     if ($EditMode) { $script:EditMode = $EditMode; return }
+    if ($Colors) { $script:ReadLineColors = $Colors; return }
     $script:PredictionOptions = @{} + $PSBoundParameters
 }
 
@@ -86,6 +87,9 @@ $Skim = Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps
 . $Skim
 Assert-True ($script:Imports -contains 'PSReadLine' -and $script:Imports -contains 'CompletionPredictor') 'Both modules must load'
 Assert-True ($script:PredictionOptions.PredictionSource -eq 'HistoryAndPlugin' -and $script:PredictionOptions.PredictionViewStyle -eq 'ListView') 'Enable completion/history suggestions in list view'
+Assert-True ($script:ReadLineColors.Command -match '^#[a-fA-F0-9]{6}$') 'Use the shared RGB command color'
+Assert-True ($script:ReadLineColors.Selection.StartsWith("`e[38;2;") -and $script:ReadLineColors.Selection.Contains(';48;2;')) 'Keep both selection colors'
+Assert-True ($script:ReadLineColors.ListPredictionSelected -eq $script:ReadLineColors.Selection) 'Highlight the selected suggestion consistently'
 Assert-True ($script:KeyHandlers['Tab'].Function -eq 'MenuComplete') 'Tab must open the completion menu'
 Assert-True ($script:EditMode -eq 'Vi' -and $script:KeyHandlers['Command:Ctrl+r'].Function -eq 'Redo') 'Vi command mode must keep redo separate from history'
 Assert-True ($script:KeyHandlers['RightArrow'].Function -eq 'ForwardChar') 'Right arrow should accept inline predictions in insert mode'

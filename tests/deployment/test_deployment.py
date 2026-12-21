@@ -123,14 +123,34 @@ class DeploymentTests(unittest.TestCase):
                 self.assert_plan_matches_owned_links(preview.stdout, 'LINK')
                 self.assertTrue(first)
                 self.assertIn('shared fixture', (self.home / '.vimrc').read_text())
+                runtime_dir = 'vimfiles' if profile == 'windows' else '.vim'
+                self.assertTrue((self.home / runtime_dir / 'dotfiles-colors.vim').is_symlink())
+                self.assertTrue((self.home / '.config/eza/theme.yml').is_symlink())
+                self.assertTrue((self.home / '.config/bat/themes/Dotfiles.tmTheme').is_symlink())
                 self.assertEqual((self.home / '.config/vim/platform.vim').exists(), profile == 'windows')
                 if profile in ('wsl', 'linux'):
                     settings = tomllib.loads((self.home / '.config/atuin/config.toml').read_text())
                     self.assertEqual(settings.get('inline_height') == 37, profile == 'wsl')
                 self.assertTrue((self.home / '.config/yazi/yazi.toml').is_symlink())
+                yazi_theme = self.home / '.config/yazi/theme.toml'
+                self.assertTrue(yazi_theme.is_symlink())
+                self.assertEqual(yazi_theme.read_bytes(), (self.repo / 'packages/yazi/.config/yazi/theme.toml').read_bytes())
+                atuin_theme = self.home / '.config/atuin/themes/dotfiles.toml'
+                self.assertEqual(atuin_theme.is_symlink(), profile != 'mac')
+                if profile != 'mac':
+                    config = tomllib.loads((self.home / '.config/atuin/config.toml').read_text())
+                    self.assertEqual(config['theme']['name'], atuin_theme.stem)
+                    self.assertEqual(tomllib.loads(atuin_theme.read_text())['theme'], config['theme'])
+                    self.assertEqual(atuin_theme.read_bytes(),
+                                     (self.repo / 'packages/atuin/.config/atuin/themes/dotfiles.toml').read_bytes())
                 opencode = self.home / '.config/opencode/plugins/personal-ui/vendor/LICENSE'
                 self.assertEqual(opencode.is_symlink(), profile != 'linux')
+                self.assertEqual((preferences.parent / 'themes/dotfiles.json').is_symlink(), profile != 'linux')
                 self.assertEqual((self.home / '.local/bin/wsl-open').is_symlink(), profile == 'wsl')
+                self.assertFalse((self.home / '.tmux/remote-colors.tmux').is_symlink())
+                self.assertEqual((self.home / '.config/skim/dotfiles.colors').is_symlink(), profile != 'mac')
+                self.assertEqual((self.home / '.config/bash/flyline.colors').is_symlink(), profile in ('linux', 'wsl'))
+                self.assertEqual((self.home / '.config/powershell/psreadline.colors.json').is_symlink(), profile == 'windows')
                 navi = self.home / '.config/navi'
                 self.assertEqual((navi / 'cheats/docker.cheat').is_symlink(), profile != 'mac')
                 for adapter in ('init.bash', 'bin/navi', 'bin/fzf'):
@@ -178,11 +198,18 @@ class DeploymentTests(unittest.TestCase):
         profile = self.repo / 'profiles/linux'
         current = profile.read_text()
         profile.write_text('common\nbash\nvim\ntmux\nstarship\natuin\nyazi\n')
+        themes = [self.home / '.config/yazi/theme.toml', self.home / '.config/atuin/themes/dotfiles.toml']
         self.run_command('install', 'linux', '--apply')
+        for theme in themes:
+            generated = theme.resolve()
+            theme.unlink()  # Existing installations only have the merged config files.
+            generated.unlink()
         old = self.links()
         profile.write_text(current)
         preview = self.run_command('install', 'linux')
         self.assertIn('colors.lua', preview.stdout)
+        for theme in themes:
+            self.assertIn(str(theme), preview.stdout)
         self.assertEqual(self.links(), old)
         self.run_command('install', 'linux', '--apply')
         self.assertLess(old.items(), self.links().items())
@@ -213,7 +240,7 @@ class DeploymentTests(unittest.TestCase):
         alternate.write_text((catalog / 'vscode-dark-modern.toml').read_text().replace('#007acc', '#123456'))
         self.run_command('install', 'mac', '--apply')
         target = self.home / '.config/dotfiles'
-        active = [target / 'colors.lua', target / 'colors.tmux']
+        active = [target / 'colors.lua', target / 'colors.tmux', self.home / '.config/yazi/theme.toml']
         before = [path.read_bytes() for path in active]
         links = self.links()
         selector = catalog / 'active'
@@ -236,13 +263,14 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn(str(alternate), result.stderr)
         self.assertEqual([path.read_bytes() for path in active], before)
         self.assertEqual(self.links(), links)
+        generated = [path.resolve() for path in active]
         self.run_command('uninstall', 'mac', '--apply')
         self.assertEqual(self.links(), {})
-        generated = self.repo / '.generated/mac/colors/.config/dotfiles'
-        self.assertEqual([(generated / path.name).read_bytes() for path in active], before)
+        self.assertEqual([path.read_bytes() for path in generated], before)
 
     def test_conflicts_in_any_target_stop_before_linking_or_render_publication(self):
         for target in [self.home / '.vimrc', self.pwsh / 'profile.ps1',
+                       self.home / '.config/yazi/theme.toml', self.home / '.config/atuin/themes/dotfiles.toml',
                        self.winps / 'profile.ps1', self.nu / 'dotfiles-atuin.nu']:
             with self.subTest(target=target):
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -292,9 +320,7 @@ class DeploymentTests(unittest.TestCase):
     def test_uninstall_rejects_stow_unlink_of_folded_directory_kept_by_manifest(self):
         self.run_command('install', 'mac', '--apply')
         folded = self.home / '.vim'
-        (folded / 'autoload/plug.vim').unlink()
-        (folded / 'autoload').rmdir()
-        folded.rmdir()
+        folded.rename(self.root / 'unfolded-vim')
         folded.symlink_to(os.path.relpath(self.repo / 'packages/vim/.vim', folded.parent),
                           target_is_directory=True)
         before = self.links()

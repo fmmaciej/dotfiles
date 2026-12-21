@@ -1,6 +1,11 @@
 # Native skim integration. sk --shell-bindings does not provide PSReadLine bindings.
 $env:SKIM_DEFAULT_COMMAND = 'fd --type f --hidden --follow --exclude .git'
-$env:SKIM_DEFAULT_OPTIONS = '--layout=reverse --inline-info'
+if ($null -eq $env:SKIM_DEFAULT_OPTIONS) {
+    $env:SKIM_DEFAULT_OPTIONS = '--layout=reverse --inline-info'
+}
+if ($null -eq $env:SKIM_OPTIONS_FILE -and (Test-Path -LiteralPath "$HOME/.config/skim/dotfiles.colors" -PathType Leaf)) {
+    $env:SKIM_OPTIONS_FILE = Join-Path $HOME '.config/skim/dotfiles.colors'
+}
 
 if (-not (Get-Command sk -ErrorAction SilentlyContinue)) { return }
 if (-not (Get-Module -ListAvailable PSReadLine)) { return }

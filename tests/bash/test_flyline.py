@@ -203,6 +203,10 @@ builtin() {
       ;;
     flyline:*)
       printf '%s\n' "$*" >> "$HOME/flyline-log"
+      if [[ $2 == set-style ]]; then
+        printf '%s\n' "${@:3}" > "$HOME/styles"
+        [[ ${FAIL_COLORS:-0} != 1 ]] || return 1
+      fi
       [[ ${FAIL_SETTINGS:-0} != 1 ]]
       ;;
     *) command builtin "$@" ;;
@@ -230,6 +234,16 @@ declare -p FLYLINE_LOAD_DIR FLYLINE_VERSION > "$HOME/markers" 2>/dev/null || :
         state, log = self.simulate()
         self.assertEqual(state, "flyline bash active")
         self.assertEqual(log.splitlines().count("load"), 1)
+        self.assertIn("key --vim-mode true", log)
+        self.assertNotIn("flyline set-style", log)
+
+    def test_palette_preserves_multiword_styles_and_does_not_disable_editing_on_error(self):
+        palette = REPO / "packages/flyline/.config/bash/flyline.colors"
+        (self.home / ".config/bash/flyline.colors").symlink_to(palette)
+        state, log = self.simulate({"FAIL_COLORS": "1"})
+        self.assertEqual(state, "flyline bash active")
+        self.assertEqual(log.count("flyline set-style"), 1)
+        self.assertEqual((self.home / "styles").read_text(), palette.read_text())
         self.assertIn("key --vim-mode true", log)
 
     def test_explicit_disable_keeps_readline_even_with_an_installed_library(self):

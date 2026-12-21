@@ -76,7 +76,8 @@ if [[ ${1:-} == --linux-remote ]]; then
   if (( _dotfiles_first_load )); then
     # A nested session makes a fresh selection. Undo only values still owned
     # by its parent; an intervening user edit takes precedence over the backup.
-    for _key in YAZI_CONFIG_HOME ATUIN_CONFIG_DIR STARSHIP_CONFIG NAVI_FINDER; do
+    for _key in YAZI_CONFIG_HOME ATUIN_CONFIG_DIR STARSHIP_CONFIG SKIM_OPTIONS_FILE NAVI_FINDER \
+                EZA_CONFIG_DIR BAT_CONFIG_DIR BAT_CACHE_PATH BAT_THEME; do
       _owned="_REMOTE_SSH_OWNED_$_key"
       _saved="_REMOTE_SSH_SAVED_$_key"
       if [[ -n ${!_owned-} && ${!_key-} == "${!_owned-}" ]]; then
@@ -101,6 +102,11 @@ if [[ ${1:-} == --linux-remote ]]; then
       unset _paths
     fi
     unset _REMOTE_SSH_NAVI_SEGMENT
+    if _file_colors="$(remote_ssh_dotfiles_config_file common .config/dotfiles/file-colors.sh)"; then
+      # shellcheck source=/dev/null
+      source "$_file_colors" --linux-remote
+    fi
+    unset _file_colors
     source "$DOTFILES_REPOSITORY/packages/bash/.config/bash/zoxide.bash" || return 1
     if remote_ssh_dotfiles_has_package bash-linux-remote; then
       # Preexec must precede Starship; Atuin finalizes history ownership.
@@ -122,6 +128,14 @@ fi
 
 if (( _dotfiles_first_load )); then
   _DOTFILES_TOOLS_INITIALIZED=1
+  if [[ -r "$HOME/.config/dotfiles/file-colors.sh" ]]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.config/dotfiles/file-colors.sh" --local
+  fi
+  _dotfiles_skim_colors="$HOME/.config/skim/dotfiles.colors"
+  if [[ -z ${SKIM_OPTIONS_FILE+x} && -r $_dotfiles_skim_colors ]]; then
+    export SKIM_OPTIONS_FILE="$_dotfiles_skim_colors"
+  fi
   if [[ -r "$HOME/.config/navi/init.bash" ]]; then
     # shellcheck source=/dev/null
     source "$HOME/.config/navi/init.bash"

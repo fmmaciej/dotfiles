@@ -17,6 +17,17 @@ remote_atuin_auto_import_once() {
 
 remote_atuin_eval_init() { builtin eval "$1"; }
 
+remote_atuin_isolated_theme() {
+    # Atuin 18.24 reads themes from ATUIN_HOME even with ATUIN_CONFIG_DIR set.
+    local dir="$ATUIN_HOME/themes" theme
+    [[ ${REMOTE_SSH_HISTORY_REQUEST:-} == atuin ]] || return 0
+    [[ ! -L ${ATUIN_HOME%/*} && ! -L $ATUIN_HOME && ! -L $dir ]] || return 0
+    [[ ! -e "$dir/dotfiles.toml" && ! -L "$dir/dotfiles.toml" ]] || return 0
+    theme="$(remote_ssh_dotfiles_config_file atuin .config/atuin/themes/dotfiles.toml)" || return 0
+    # Never replace a file or let a failed optional theme disable history.
+    (umask 077; mkdir -p -- "$dir" && ln -s -- "$theme" "$dir/") 2>/dev/null || :
+}
+
 remote_atuin_configure() {
     local config
     REMOTE_SSH_ATUIN_ISOLATED=0
@@ -30,6 +41,7 @@ remote_atuin_configure() {
         # Do not let inherited paths or a daemon reconnect the isolated session to shared history.
         unset ATUIN_DATA_DIR ATUIN_DB_PATH ATUIN_RECORD_STORE_PATH ATUIN_KEY_PATH ATUIN_SESSION_PATH
         export ATUIN_AUTO_SYNC=false ATUIN_DAEMON__ENABLED=false
+        remote_atuin_isolated_theme
     else
         # Legacy shared installs pinned these paths independently of XDG_DATA_HOME.
         export ATUIN_DB_PATH="${ATUIN_DB_PATH:-$HOME/.local/share/atuin/history.db}"

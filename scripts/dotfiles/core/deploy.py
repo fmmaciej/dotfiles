@@ -17,8 +17,14 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = ROOT / 'packages'
 GENERATED = ROOT / '.generated'
 RENDERED = {'atuin': '.config/atuin/config.toml', 'yazi': '.config/yazi/yazi.toml'}
-COLOR_FORMATS = {'wezterm': 'lua', 'tmux': 'tmux', 'psmux': 'json'}
 COLOR_DIR = Path('.config/dotfiles')
+COLOR_OUTPUTS = {
+    'wezterm': ('lua', COLOR_DIR / 'colors.lua'),
+    'tmux': ('tmux', COLOR_DIR / 'colors.tmux'),
+    'psmux': ('json', COLOR_DIR / 'colors.json'),
+    'atuin': ('atuin', Path('.config/atuin/themes/dotfiles.toml')),
+    'yazi': ('yazi', Path('.config/yazi/theme.toml')),
+}
 RUNTIME_FRAGMENTS = {
     'vim': '.config/vim/platform.vim',
     'wezterm': '.config/wezterm/platform.lua',
@@ -158,23 +164,25 @@ def deployment(profile, packages, home, install):
             add(PACKAGES / 'vim', '.vim', home / 'vimfiles')
         else:
             add(PACKAGES, package, home)
-    formats = [extension for package, extension in COLOR_FORMATS.items() if package in packages]
-    if formats:
+    colors = {app: output for app, output in COLOR_OUTPUTS.items() if app in packages}
+    if colors:
         if 'common' not in packages:
-            raise ValueError('WezTerm, tmux and psmux require the common colors package.')
-        # Existing Linux installs already own colors.tmux. A separate Stow
-        # group lets preflight simulate the new Lua file before publishing it.
-        color_groups = defaultdict(list)
-        for extension in formats:
-            owner = 'colors-wezterm' if (profile, extension) == ('linux', 'lua') else 'colors'
-            color_groups[owner].append(COLOR_DIR / f'colors.{extension}')
+            raise ValueError('Applications with a shared palette require the common colors package.')
+        # New files need separate groups so upgrades can simulate them while
+        # older groups still own their original links.
+        color_groups = defaultdict(dict)
+        for app, (fmt, path) in colors.items():
+            separate = app in ('atuin', 'yazi') or (profile, app) == ('linux', 'wezterm')
+            owner = f'colors-{app}' if separate else 'colors'
+            color_groups[owner][path] = fmt
         if install:
+            formats = {fmt for fmt, _ in colors.values()}
             rendered = load_renderer().render_colors(PACKAGES / 'common' / COLOR_DIR / 'colors', formats)
         for owner, paths in color_groups.items():
             validate_generated(result_root / owner, paths)
             if install:
-                for path in paths:
-                    outputs[result_root / owner / path] = rendered[path.suffix[1:]].encode()
+                for path, fmt in paths.items():
+                    outputs[result_root / owner / path] = rendered[fmt].encode()
             add(result_root, owner, home, paths)
     validate_profile_collisions(groups)
     for group in groups:
@@ -346,6 +354,8 @@ def stow(group, action, simulate):
     options = ['stow', '--no-folding', '--verbose=1', '--dir=' + str(directory), '--target=' + str(target)]
     if directory == PACKAGES and package == 'powershell':
         options += ['--ignore=^Documents$']
+    if directory == PACKAGES and package == 'tmux':
+        options += [r'--ignore=^\.tmux/remote-colors\.tmux$']
     if directory == PACKAGES and package == 'vim' and action.endswith('windows'):
         options += ['--ignore=^\\.vim$']
     if directory == PACKAGES and package == 'navi' and action.endswith('windows'):

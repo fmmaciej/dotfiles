@@ -28,7 +28,7 @@ fi
 
 if type -P navi >/dev/null; then
   navi() {
-    "$_dotfiles_navi_dir/bin/navi" "$@"
+    DOTFILES_NAVI_COLORS="${_dotfiles_skim_colors:-}" "$_dotfiles_navi_dir/bin/navi" "$@"
   }
   alias cheats='navi'
 fi
