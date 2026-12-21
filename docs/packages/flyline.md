@@ -100,6 +100,12 @@ the selection. Normal-mode Ctrl-R remains redo. Flyline's own JSONL history,
 tutorial, automatic suggestions, flycomp, animations and mouse capture are off.
 Starship remains the prompt owner. Flyline itself does not import or sync history.
 
+Flyline reads the [shared palette](../packages.md#shared-terminal-colors) from
+`flyline.colors` next to the Bash loader. Each line is a literal `set-style`
+argument. Nested brackets and quotes cycle through four colors. A missing
+palette leaves the editor's built-in styles in place. Start a new Bash after
+updating the palette.
+
 Flyline loads by default in supported interactive sessions. Missing libraries or
 unsupported terminals/hosts retain Readline; existing editors are left in control.
 Ordinary load/settings errors restore Readline; a failed unload reports `rollback-failed`.

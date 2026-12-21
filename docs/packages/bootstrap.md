@@ -41,16 +41,18 @@ No checkpoint files or automatic elevation are involved.
 | Stow package | Managed paths |
 | --- | --- |
 | `powershell` | `.config/powershell`, individual profile files at locations reported by `$PROFILE` |
+| `skim` | `.config/skim/dotfiles.colors` |
+| `bat`, `eza` | `.config/bat/themes/Dotfiles.tmTheme`, `.config/eza/theme.yml`; [build the bat cache](../packages.md#file-previews-and-listings) once |
 | `navi` | `.config/navi/cheats` only; PowerShell reads the shared sheets with skim |
 | `wezterm` | `.wezterm.lua`, `.config/wezterm` |
 | `wezterm-windows` | Native fonts, keys and psmux session launcher |
 | `psmux` | `.tmux.conf`, `.tmux` modules, theme and native psmux helpers |
 | `starship` | `.config/starship.toml` |
-| `yazi` | `.config/yazi/yazi.toml` |
-| `vim`, `vim-windows` | `.vimrc`, `_vimrc`, native runtime overlay and shared vim-plug at `vimfiles/autoload/plug.vim` |
+| `yazi` | `.config/yazi/yazi.toml`, `.config/yazi/theme.toml` |
+| `vim`, `vim-windows` | `.vimrc`, `_vimrc`, native runtime overlay, `vimfiles/dotfiles-colors.vim` and `vimfiles/autoload/plug.vim` |
 | `common` | `.editorconfig` (LF) |
-| `opencode` | `.config/opencode/cli.json`, personal UI plugin and integrated Vim runtime |
-| `atuin` | `.config/atuin/config.toml` (local history, automatic sync disabled) |
+| `opencode` | `.config/opencode/cli.json`, [CLI theme](opencode.md#theme), personal UI plugin and integrated Vim runtime |
+| `atuin` | `.config/atuin/config.toml`, `.config/atuin/themes/dotfiles.toml` (local history, automatic sync disabled) |
 | `nushell` | Stow link to generated Atuin integration in Nu's queried autoload directory |
 
 Packages live under `packages/`. Yazi and Atuin inputs are composed into

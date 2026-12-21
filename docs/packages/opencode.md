@@ -4,8 +4,8 @@
 
 - Bootstrap installs or updates native OpenCode v2 with Scoop (`main/opencode`).
 - Stow links the `opencode` package into `$HOME\.config\opencode`.
-- The CLI configuration, personal UI, integrated Vim and tests have one shared
-  source in `packages/opencode`, used by all profiles. No WSL or Kei is required.
+- The macOS, WSL and Windows profiles share `packages/opencode`. The Linux
+  and Linux Remote profiles do not deploy OpenCode.
 - Existing conflicting CLI preferences are not overwritten. Model settings,
   logins, service data and session databases are not managed by this package.
 - If `XDG_CONFIG_HOME` is set, OpenCode reads configuration there instead; the
@@ -17,11 +17,19 @@ From any project directory in PowerShell:
 opencode
 ```
 
-CLI settings reload automatically; use `/reload` if needed.
+## Theme
+
+Restart OpenCode after installing or refreshing the theme. Run `/themes` to
+check that `dotfiles` is selected. If a project has its own
+`.opencode/themes/dotfiles.json`, that file takes precedence.
+
+`cli.json` selects the dark theme from `themes/dotfiles.json`. Edit the
+[shared palette](../packages.md#shared-terminal-colors) and regenerate it
+to update the UI, Markdown, code and diffs. The personal sidebar and bottom
+bar follow the active theme through OpenCode's plugin API.
 
 ## Interface
 
-- Carbonfox dark theme, custom bottom bar and sidebar.
 - Numbered session tabs, activity indicators, model/variant, reported context
   usage and cost.
 - Closing a tab does not delete its session.

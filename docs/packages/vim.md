@@ -27,5 +27,9 @@ No extra leader+p mapping is needed.
 
 ## Theme
 
-Vim uses CodeDark when installed. Until the plugin is available, it uses the
-default theme instead of reporting a missing-colorscheme error.
+Vim loads CodeDark when installed or its default theme otherwise. It then
+applies the [shared palette](../packages.md#shared-terminal-colors) to syntax,
+line numbers, search, selection and errors. The background stays transparent.
+The same highlights work before `:PlugInstall` and on a remote host.
+Use `,s` after a palette update; in remote Vim and Neovim this reloads
+the selected checkout's `.vimrc`.

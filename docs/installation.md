@@ -156,6 +156,9 @@ plugins. Install SF Mono and Symbols Nerd Font if desired. Start WezTerm after s
 
 ## Updating local settings
 
+For exact bat preview colors, [build the theme cache](packages.md#file-previews-and-listings)
+in a fresh configured shell after installation or a palette change.
+
 Keep the owning checkout in place. Review `dot status` in a configured Bash
 session before updating the checkout. Reload the application for changes to
 linked files. For new links, changes to Yazi or Atuin inputs, or a new palette,

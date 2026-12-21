@@ -1,5 +1,16 @@
 # Atuin
 
+## Search colors
+
+The shared config selects `dotfiles` from `themes/dotfiles.toml`.
+Change the [shared palette](../packages.md#shared-terminal-colors), then reopen
+`Ctrl+R`. An explicit Atuin config or theme directory can take precedence.
+
+With [isolated remote history](../linux-remote.md#history), Atuin 18.24 looks
+under `ATUIN_HOME` for themes. When Bash selects Atuin it links the packaged
+theme at `$ATUIN_HOME/themes/dotfiles.toml` if absent. Existing files and
+links are left alone. If the link cannot be created, history still works.
+
 ## Linux and Linux over SSH
 
 Local Linux and WSL use the same Bash integration. Install Atuin 18.18+

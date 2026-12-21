@@ -1,5 +1,10 @@
 # Yazi
 
+`theme.toml` uses the [shared palette](../packages.md#shared-terminal-colors)
+for the current row, tabs, modes, status, markers and prompts. File icons,
+file-type rules and preview syntax highlighting still come from Yazi.
+Restart Yazi after refreshing the colors.
+
 ## Linux and Linux over SSH
 
 Run `y` in Bash so the calling shell can change directories. `q` returns

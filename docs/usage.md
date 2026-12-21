@@ -71,6 +71,18 @@ On a server, keep using your existing terminal. [WezTerm](packages/wezterm.md)
 is optional on local Linux. Run `tmux` to start a session. In remote Bash
 the `tmux` alias selects a separate `remote-ssh` socket and the packaged
 configuration. Use that same alias to list or attach to those sessions.
+The [shared palette](packages.md#shared-terminal-colors) travels with the
+remote checkout. After an update, reload tmux with `Ctrl+A`, then `r`.
+
+If colors look different over SSH, check the attached client inside tmux:
+
+```bash
+tmux display-message -p '#{client_termfeatures}'
+```
+
+Without `RGB`, tmux may approximate the palette with 256 colors. If your
+terminal supports truecolor, detach and run `COLORTERM=truecolor tmux attach`
+from the remote Bash, or `COLORTERM=truecolor tmux` for a new session.
 
 Press `Ctrl+A`, release it, then use a key below:
 

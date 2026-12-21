@@ -29,7 +29,9 @@ Yazi selection, and `v` starts Vim.
 
 ## Predictions and completion
 
-- PSReadLine supplies syntax highlighting and history suggestions.
+- PSReadLine uses the [shared palette](../packages.md#shared-terminal-colors)
+  for syntax, text selection and inline/list predictions. Start a new
+  PowerShell after updating `psreadline.colors.json`.
 - Vi mode starts in Insert. `Esc` enters Command mode, `i` returns to Insert.
   `Ctrl+R` is redo in Command mode and history search in Insert mode.
 - CompletionPredictor, an experimental module from the PowerShell project, adds

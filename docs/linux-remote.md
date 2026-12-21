@@ -53,6 +53,8 @@ Apply checks the incoming profile and the Bash files it requires. It installs
 Starship, fd, sd, sk, rg, eza, zoxide and bat through `remote-ssh`.
 Inside the shell, try `dot status` and `remote-ssh list --installed`.
 See [everyday commands](usage.md) for navigation, editing and tmux.
+For RGB file previews, [build bat's cache](packages.md#file-previews-and-listings)
+inside the remote session.
 
 ## Add tools
 

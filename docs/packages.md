@@ -32,6 +32,7 @@ by [remote-ssh](https://github.com/fmmaciej/remote-ssh/tree/dotfiles-next).
 | [WezTerm](packages/wezterm.md) | - | + | + | - | + |
 | [tmux](https://github.com/tmux/tmux) | host tmux | + | [psmux](packages/psmux.md) | + | + with TPM |
 | [Vim](packages/vim.md) | host Vim | + | + | + | + |
+| [bat and eza](#file-previews-and-listings) | + | + | + | + | + |
 | [Yazi](packages/yazi.md) | + | + | + | + | + |
 | [Atuin](packages/atuin.md) | + | + | + | + | - |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | + | + | + | + | - |
@@ -84,29 +85,85 @@ the plugin implementation, identity and storage keys are unchanged.
 ## Shared terminal colors
 
 [`packages/common/.config/dotfiles/colors/`](../packages/common/.config/dotfiles/colors/)
-contains color sets for WezTerm, GNU tmux and psmux. The default is
+contains color sets for terminals, prompts, pickers and command-line editors.
+The default is
 [`vscode-dark-modern.toml`](../packages/common/.config/dotfiles/colors/vscode-dark-modern.toml).
 To add a set, copy a TOML file to a new lowercase, hyphen-separated name and edit
 its colors. To select it, write its name without `.toml` on a single line in
-[`colors/active`](../packages/common/.config/dotfiles/colors/active). The selection
-is shared by the Stow profiles in the checkout; each installed profile is updated
-the next time it is applied.
+[`colors/active`](../packages/common/.config/dotfiles/colors/active).
+
+After changing the selection or editing the active set, run this in the full
+checkout with Python 3.11+:
+
+```sh
+python3 scripts/dotfiles/core/render-config.py --refresh-colors
+```
+
+Commit the palette and the refreshed package files together. The renderer test
+checks these files under `packages/`:
+
+- `starship/.config/starship.toml`: only the marked palette block is generated.
+  Edit prompt layout and styles outside it.
+- `skim/.config/skim/dotfiles.colors`: color options for Bash and PowerShell.
+  An explicit `SKIM_OPTIONS_FILE` takes precedence for normal skim use.
+  [Navi](packages/navi.md#finder-behavior) loads the packaged colors separately.
+- `tmux/.tmux/remote-colors.tmux`: remote tmux reads this from the checkout
+  and ignores `~/.config/dotfiles/colors.tmux`. Local Stow skips it.
+- `atuin/.config/atuin/themes/dotfiles.toml` and `yazi/.config/yazi/theme.toml`:
+  portable themes for the remote session. Local installs render the same
+  themes from the selected set on `--apply`.
+- `flyline/.config/bash/flyline.colors` and
+  `powershell/.config/powershell/psreadline.colors.json`: native editor settings.
+  Both use the same command, quoted string, variable, keyword, comment, error
+  and selection colors. Each shell classifies its own arguments and paths.
+- `vim/.vim/dotfiles-colors.vim`, `bat/.config/bat/themes/Dotfiles.tmTheme`
+  and `eza/.config/eza/theme.yml`: [Vim highlights](packages/vim.md#theme),
+  [file previews and listings](#file-previews-and-listings).
+- `opencode/.config/opencode/themes/dotfiles.json`: [OpenCode CLI theme](packages/opencode.md#theme).
+  Syntax colors use the same roles as Vim and bat.
+
+Locally, repeat the profile install with `--apply` and open a fresh shell.
+On the server, run `remote-ssh update` after publication, open a new session
+and reload any running remote tmux with `Ctrl+A`, then `r`.
 
 Install reads only the selected set. A missing or invalid selection stops
 installation without changing the active outputs. Uninstall does not read the
-selection or rerender. Install renders only the native files selected by the
-profile: `colors.lua` for WezTerm,
-`colors.tmux` for GNU tmux and `colors.json` for psmux. Outputs are linked under
-`~/.config/dotfiles/` from `.generated/<profile>/colors/`. On native Linux
-`colors.lua` uses `.generated/linux/colors-wezterm/` so existing `colors.tmux`
-links can stay in place during upgrades. No Python is needed
-to read those outputs at application startup. The remote tmux session uses
-the packaged theme defaults and ignores `~/.config/dotfiles/colors.tmux`.
+selection or rerender. Under `.generated/<profile>/`, Stow links the selected
+outputs to these destinations:
 
-Applications still define their own styles. GNU tmux and psmux read the colors
-directly, including when launched outside WezTerm. Vim, OpenCode, Starship and
-Yazi keep their existing themes. After editing a set or `colors/active`, run
-the profile install with `--apply`, then reload the relevant application configuration.
+| Group | Destination |
+|---|---|
+| `colors` | `~/.config/dotfiles/colors.lua` (WezTerm), `colors.tmux` (GNU tmux) or `colors.json` (psmux) |
+| `colors-wezterm` | Linux only: `~/.config/dotfiles/colors.lua` in a separate group to preserve existing tmux links during upgrades |
+| `colors-atuin` | `~/.config/atuin/themes/dotfiles.toml` |
+| `colors-yazi` | `~/.config/yazi/theme.toml` |
+
+No Python is needed to read the outputs at application startup.
+
+GNU tmux and psmux read the colors even outside WezTerm. WezTerm uses bright
+blue for focus, bright red/yellow for battery warnings and the dim foreground
+for separators. Use a truecolor terminal to see the exact RGB values.
+
+## File previews and listings
+
+```sh
+bat cache --build
+bat --theme=Dotfiles README.md
+eza --long .
+```
+
+Run the first command once per environment in a configured shell, and again
+after updating the theme or bat. Open a fresh terminal or reconnect over SSH
+to use `Dotfiles` automatically, including in file pickers. Until the cache
+is ready, bat uses its built-in `ansi` theme. Shell startup never builds it.
+`bat --cache-dir` shows the location: `dotfiles/bat` under the local cache
+root, or `remote-ssh/bat` under the remote cache root. Neither is in Git.
+
+An explicit bat theme, config or cache environment variable, or an existing
+`config` in the selected bat directory, keeps control of bat. In that case
+use your own cache workflow. eza reads `theme.yml` directly; `EZA_CONFIG_DIR`,
+`EZA_COLORS` and `LS_COLORS` overrides are respected. Install eza separately
+where it is optional. These packages do not change the default `ls` command.
 
 ## Rendered TOML
 

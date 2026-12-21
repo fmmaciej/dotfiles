@@ -52,8 +52,10 @@ finder. Only Navi and its children use the private fzf-protocol adapter
 backed by `sk`. `navi --finder fzf` explicitly requests a real fzf binary.
 Calling a bare Navi executable with `--finder skim` does not load the adapter.
 
-The picker uses `--height=40% --reverse --border` independently of
-`SKIM_DEFAULT_OPTIONS` and `SKIM_OPTIONS_FILE`. Use Navi's `--fzf-overrides`
+The picker uses `--height=40% --reverse --border` and the
+[shared colors](../packages.md#shared-terminal-colors). It ignores the caller's
+`SKIM_DEFAULT_OPTIONS` and `SKIM_OPTIONS_FILE` so options such as `--print-query`
+cannot add lines to Navi's result. Use Navi's `--fzf-overrides`
 or `--fzf-overrides-var` for its picker. Quote placeholders such as
 `"<directory>"` to keep a parameter in one shell argument. Nested Navi
 commands run inside the original process tree inherit the adapter; commands
