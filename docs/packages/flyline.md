@@ -13,11 +13,9 @@ Bash can use Readline. For a server, use [remote installation](../linux-remote.m
 
 ## Install on native Linux
 
-First deploy the [Linux profile](../installation.md#linux). Use an
-x86-64 glibc (2.39+) machine with Bash 5.3, a real terminal (e.g. WezTerm),
-curl, GNU tar, gzip, xz, findutils, GNU coreutils, diffutils and grep. From the
-checkout, install the pinned applications separately. The Flyline command runs
-the same checksum-verifying helper used by WSL; Stow never downloads programs.
+First deploy the [Linux profile](../installation.md#linux). From the
+checkout, install Navi and skim separately on x86-64 Linux. The example uses
+curl, GNU tar, gzip, xz, findutils and GNU coreutils. Flyline is optional.
 
 If GNU tar reports `Function not implemented` on nested paths in an emulated
 container, see the [Fedora 45 workaround](../linux-remote.md#fedora-45-archive-extraction).
@@ -36,8 +34,14 @@ container, see the [Fedora 45 workaround](../linux-remote.md#fedora-45-archive-e
   for app in navi sk; do
     install -m755 "$(find "$work" -type f -name "$app" -print -quit)" "$HOME/.local/bin/$app"
   done
-  bash scripts/dotfiles/unix/lib/install-flyline.sh
 )
+```
+
+For Flyline, also check the Bash and glibc requirements above and install
+diffutils and grep. Run the same checksum-verifying helper used by WSL:
+
+```bash
+bash scripts/dotfiles/unix/lib/install-flyline.sh
 bash -i
 ```
 

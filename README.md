@@ -32,17 +32,18 @@ replacing your usual startup files.
 
 ## Quick start: Linux
 
-For your own HOME, [install the prerequisites and prepare the renderer](docs/installation.md#linux).
-From the local checkout:
+For your own HOME, [install the prerequisites](docs/installation.md#linux).
+Skip the download if you are already in a `dotfiles-next` checkout.
 
 ```sh
-./scripts/dotfiles.sh check-tools --profile linux
-./scripts/dotfiles.sh install --profile linux --dry-run
-./scripts/dotfiles.sh install --profile linux --apply
+curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux.sh
+bash bootstrap-linux.sh          # preview
+bash bootstrap-linux.sh --apply  # prepare the checkout and link settings
 ```
 
-Resolve any conflicts before applying. Stow links settings; install
-applications separately. See [Navi, skim and Flyline](docs/packages/flyline.md#install-on-native-linux).
+The [local bootstrap](bootstrap-linux.sh) prepares the Python renderer and
+checks for conflicts before linking. [Install missing applications](docs/installation.md#linux-applications)
+yourself. It does not need `remote-ssh`.
 
 ## Everyday commands
 

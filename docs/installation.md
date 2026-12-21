@@ -6,8 +6,33 @@ logged in to a server and only want the settings for one session, use
 
 ## Linux
 
+```sh
+# On a new machine, download the script into an empty working directory.
+curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux.sh
+bash bootstrap-linux.sh
+bash bootstrap-linux.sh --apply
+bash -i
+```
+
+In an existing `dotfiles-next` checkout, skip `curl` and run the included
+`bootstrap-linux.sh`. The standalone download uses `~/.dotfiles` and clones
+the branch if that path is absent. Neither form pulls updates or switches
+branches. A connection over SSH is fine: choose this profile when you want
+the settings linked into your own HOME.
+
+Preview checks prerequisites and lists missing programs without downloading
+anything. With a prepared checkout and renderer it also previews individual
+links. `--apply` prepares `.venv`, installs the renderer requirements there
+and runs the regular Linux installer. Stow checks all links before applying.
+If `~/.bashrc` conflicts, compare it with `packages/bash/.bashrc`, preserve
+what you need and move the original aside yourself. Rerun the preview and
+`--apply`. The checkout and `.venv` can be reused after a conflict.
+
+### Linux prerequisites
+
 Choose **one** of the following sets of deployment tools. You need Python 3.11+
-with venv and pip, GNU Stow, Git, Bash and a filesystem supporting symlinks.
+with venv and ensurepip, GNU Stow, Git, Bash and a filesystem supporting symlinks.
+The bootstrap never runs sudo. `curl` is only needed for the standalone download.
 
 **Ubuntu 24.04+ or Debian 12+**
 
@@ -28,8 +53,35 @@ sudo dnf install bash git-core stow python3 python3-pip
 sudo xbps-install -S bash git stow python3 python3-pip
 ```
 
-Use your existing `dotfiles-next` checkout. For a new machine, once the
-branch is published, clone it into an unused directory:
+### Linux applications
+
+```sh
+bash bootstrap-linux.sh --check-tools
+# Or, from the checkout:
+./scripts/dotfiles.sh check-tools --profile linux
+```
+
+Missing setup prerequisites return a nonzero status. Missing CLI applications
+and optional extras do not block installation. The report checks executable
+names on `PATH` without launching the applications. Flyline is a library;
+presence does not guarantee activation.
+
+Install the tools you use from your distribution or upstream releases:
+
+- `vim`, `tmux`, `starship`, `atuin`, `yazi` and `zoxide` for editing, sessions,
+  prompts, history and navigation.
+- `fd`, `rg` (ripgrep), `sd`, `bat` and `eza` for search, replacement, previews
+  and listings. Some distributions use `fdfind` or `batcat`; the shell expects
+  `fd` and `bat`. [Build the bat cache](packages.md#file-previews-and-listings)
+  once in a new configured shell.
+- [Navi and skim (`sk`)](packages/flyline.md#install-on-native-linux) for the
+  picker. [Flyline](packages/flyline.md) and [WezTerm](packages/wezterm.md)
+  are optional. Bash can use Readline and your existing terminal.
+
+### Manual Linux setup
+
+To run the same steps without the bootstrap, use an existing `dotfiles-next`
+checkout or clone it into an unused directory:
 
 ```sh
 git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME/.dotfiles"
@@ -52,14 +104,7 @@ python3 -m venv .venv
 ./scripts/dotfiles.sh install --profile linux --dry-run
 ```
 
-`check-tools` reports `OK` or `MISSING` and returns a nonzero status if a
-tool is missing. You can still deploy its settings. For example, on a server
-without a graphical desktop you can leave WezTerm uninstalled. Stow does
-not download the programs. Install the applications you use separately.
-
-Review `LINK` and `RENDER` lines. If the distribution provided `~/.bashrc`,
-compare it with `packages/bash/.bashrc` and decide what to preserve before
-moving it aside yourself. Repeat the preview until there are no conflicts.
+Review `LINK` and `RENDER` lines. Repeat the preview until there are no conflicts.
 
 ```sh
 ./scripts/dotfiles.sh install --profile linux --apply
@@ -67,8 +112,7 @@ bash -i
 ```
 
 In the new shell, `dot status` should show the checkout you deployed from.
-See [Navi, skim and Flyline](packages/flyline.md#install-on-native-linux) for
-the separate installs and [everyday commands](usage.md) to try them.
+See [everyday commands](usage.md) to try the installed tools.
 On emulated Fedora 45, see the [archive extraction workaround](linux-remote.md#fedora-45-archive-extraction).
 The earlier smaller profile was also tested on Debian 12 ARM64. The Ubuntu
 and Void package examples have not been verified end to end.

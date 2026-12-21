@@ -685,8 +685,7 @@ def main():
         if args.profile == 'windows':
             programs = ['bash', 'perl', 'stow', 'cygpath', 'python3']
         elif args.profile == 'linux':
-            programs = ['bash', 'git', 'stow', 'python3', 'vim', 'tmux', 'starship',
-                        'atuin', 'yazi', 'fd', 'sk', 'zoxide', 'navi', 'wezterm']
+            return subprocess.call(['bash', str(ROOT / 'bootstrap-linux.sh'), '--check-tools'])
         else:
             return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/unix/lib/check-tools-{args.profile}.sh')])
         missing = False

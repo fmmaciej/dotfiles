@@ -58,25 +58,36 @@ class ScriptEntrypointTests(unittest.TestCase):
             home, bin_dir = root / 'home', root / 'bin'
             home.mkdir()
             bin_dir.mkdir()
-            for name in ('bash', 'dirname'):
+            for name in ('bash', 'dirname', 'git'):
                 (bin_dir / name).symlink_to(shutil.which(name))
-            programs = ('git', 'stow', 'python3', 'vim', 'tmux', 'starship',
-                        'atuin', 'yazi', 'fd', 'sk', 'zoxide', 'navi', 'wezterm')
+            (bin_dir / 'python3').symlink_to(sys.executable)
+            stow = bin_dir / 'stow'
+            stow.write_text('#!/bin/sh\necho "stow (GNU Stow) version 2.4.1"\n')
+            stow.chmod(0o755)
+            programs = ('vim', 'tmux', 'starship', 'atuin', 'yazi', 'fd', 'sk',
+                        'zoxide', 'navi', 'bat', 'eza', 'rg', 'sd')
             for name in programs:
                 path = bin_dir / name
-                path.write_text('#!/bin/sh\nexit 99\n')
+                path.write_text('#!/bin/sh\necho unexpected > "$HOME/app-ran"\nexit 99\n')
                 path.chmod(0o755)
             command = [str(ROOT / 'scripts/dotfiles.sh'), 'check-tools', '--profile', 'linux']
             env = os.environ | {'HOME': str(home), 'PATH': str(bin_dir), 'DOTFILES_PYTHON': sys.executable}
             result = subprocess.run(command, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual({tuple(line.split()) for line in result.stdout.splitlines()},
-                             {('OK', name) for name in ('bash', *programs)})
+            self.assertIn('Missing CLI applications: 0', result.stdout)
+            self.assertIn('- wezterm', result.stdout)
+            for name in programs:
+                self.assertIn(f'  OK {name}\n', result.stdout)
             (bin_dir / 'yazi').unlink()
             result = subprocess.run(command, env=env, text=True, capture_output=True)
-            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('MISSING yazi', result.stdout)
+            self.assertIn('Missing CLI applications: 1', result.stdout)
             self.assertEqual(list(home.iterdir()), [])
+            stow.unlink()
+            result = subprocess.run(command, env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn('MISSING stow', result.stdout)
 
     @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell required')
     def test_windows_public_help_and_validation(self):
