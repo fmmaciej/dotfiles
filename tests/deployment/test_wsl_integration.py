@@ -2,9 +2,7 @@
 import os
 from pathlib import Path
 import shutil
-import socket
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -29,9 +27,10 @@ class WslIntegrationTests(unittest.TestCase):
         self.key.touch(mode=0o600)
         self.env = {
             'PATH': f'{root}:/usr/bin:/bin', 'HOME': str(self.home),
-            'DOTFILES_PYTHON': sys.executable, 'WSL_DISTRO_NAME': 'Test',
+            'WSL_DISTRO_NAME': 'Test',
             'MOUNT': str(self.source.parent), 'PROFILE': r'D:\Users\Łukasz Test',
         }
+        (root / 'nu').symlink_to(shutil.which('nu'))
         for name, body in (
             ('powershell.exe', r'''printf '%s\r\n' "$PROFILE"'''),
             ('wslpath', '[ "$#" = 2 ] && [ "$1" = -u ] && [ "$2" = "$PROFILE" ] || exit 9\n'
@@ -49,8 +48,11 @@ class WslIntegrationTests(unittest.TestCase):
 
     def test_lookup_does_not_depend_on_ssh_or_apply_changes(self):
         exe = self.home.parent / 'powershell.exe'
-        local = sorted({item[4][0] for item in socket.getaddrinfo('localhost', None)})
-        exe.write_text('#!/bin/sh\nprintf "%s\\r\\n" ' + ' '.join(local) + '\n')
+        resolver = self.home.parent / 'getent'
+        resolver.write_text('#!/bin/sh\n[ "$*" = "-A ahosts localhost" ] || exit 1\n'
+                            'printf "::1 STREAM localhost\\n127.0.0.1 DGRAM\\n::1 RAW\\n"\n')
+        resolver.chmod(0o755)
+        exe.write_text('#!/bin/sh\nprintf "%s\\r\\n" 127.0.0.1 ::1\n')
         self.config.chmod(0o666)
         self.assertIn('sets match', self.command('--check-host', 'localhost').stdout)
         exe.write_text('#!/bin/sh\necho 192.0.2.1\n')

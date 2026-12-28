@@ -54,14 +54,11 @@ requirements() {
     row MISSING 'stow (GNU Stow)'
     missing=1
   fi
-  if version=$(python3 -IB -c '
-import sys, venv, ensurepip
-print(sys.version.split()[0])
-sys.exit(sys.version_info < (3, 11))
-' 2>/dev/null); then
-    row OK "python3     $version (venv, ensurepip)"
+  if version=$(nu --version 2>/dev/null) && [[ $version =~ ^([0-9]+)\.([0-9]+)\. ]] &&
+      (( BASH_REMATCH[1] > 0 || BASH_REMATCH[2] >= 118 )); then
+    row OK "nu          $version"
   else
-    row MISSING 'python3 3.11+ with venv and ensurepip'
+    row MISSING 'nu (Nushell 0.118+)'
     missing=1
   fi
   return "$missing"
@@ -128,7 +125,7 @@ applications() {
     report zoxide navi bat eza rg sd
   fi
   printf '\nOptional:\n'
-  report opencode nu
+  report opencode
   if [[ $profile != wsl ]]; then report wezterm; fi
   if [[ $profile == mac ]]; then report brew code; else check_flyline; fi
   if [[ $profile == wsl ]]; then
@@ -242,39 +239,23 @@ if [[ ! -e $repo ]]; then
   fi
 fi
 
-venv="$repo/.venv"
-python="$venv/bin/python"
 if [[ -e $repo ]]; then
   [[ -e $repo/.git && -f $repo/profiles/$profile && -f $repo/scripts/dotfiles.sh &&
      $(git -C "$repo" symbolic-ref --short -q HEAD) == "$branch" ]] ||
     die "Expected a $branch dotfiles checkout at $repo. No checkout was switched or replaced."
-  if [[ -e $venv || -L $venv ]]; then
-    [[ ! -L $venv && -f $venv/pyvenv.cfg && -x $python ]] ||
-      die "Invalid or redirected environment: $venv"
-    "$python" -IB -c '
-import sys, pathlib
-sys.exit(sys.version_info < (3, 11) or sys.prefix == sys.base_prefix
-         or not pathlib.Path(sys.prefix).samefile(sys.argv[1]))
-' "$venv" ||
-      die "Expected a working Python 3.11+ virtual environment at $venv"
-  fi
 fi
 
 if [[ -f $HOME/.bash_history ]]; then printf '  ~/.bash_history is preserved.\n'; fi
 if [[ $mode == --dry-run ]]; then
-  if [[ -x $python ]] && "$python" -IB -c 'import tomli_w' 2>/dev/null; then
-    DOTFILES_PYTHON="$python" bash "$cli" install --profile "$profile" --dry-run --summary
+  if [[ -f $cli ]]; then
+    bash "$cli" install --profile "$profile" --dry-run --summary
   else
-    printf '  Preview only. --apply prepares .venv and checks conflicts before linking.\n'
+    printf '  Preview only. --apply clones the checkout and checks conflicts before linking.\n'
   fi
   exit 0
 fi
 
 row OK Repository
-if [[ ! -d $venv ]]; then python3 -IB -m venv "$venv"; fi
-"$python" -IB -m pip --isolated --disable-pip-version-check --require-virtualenv install --quiet \
-  -r "$repo/scripts/dotfiles/core/requirements-render.txt"
-row OK 'Python environment'
-DOTFILES_PYTHON="$python" bash "$cli" install --profile "$profile" --apply --summary
+bash "$cli" install --profile "$profile" --apply --summary
 next_steps
 printf '\nDone.\n'

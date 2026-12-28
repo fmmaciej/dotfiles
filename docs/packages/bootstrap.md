@@ -10,46 +10,44 @@ Invoke-WebRequest https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-n
 ```
 
 In an existing checkout, skip the download. Use non-admin PowerShell 7
-on Windows x64 with native symlink permission. Install Git, PowerShell 7
-and MSYS2 yourself. Windows PowerShell (`powershell.exe`) locates its own
+on Windows x64 with native symlink permission. Install Git, PowerShell 7,
+native Nushell 0.118+ and MSYS2 yourself. Windows PowerShell (`powershell.exe`) locates its own
 profile. For example, if you use Scoop:
 
 ```powershell
-scoop install git pwsh msys2
+scoop install git pwsh nu msys2
 ```
 
 In the MSYS2 shell, update normally and install the deployment tools:
 
 ```sh
 pacman -Syu
-pacman -S --needed stow python python-pip
+pacman -S --needed stow
 ```
 
 If MSYS2 requests a restart, reopen it and complete the update first.
-Python 3.11+ needs `venv` and `ensurepip`. Bootstrap checks Scoop's standard
+Bootstrap checks Scoop's standard
 MSYS2 directory and `C:\msys64`. Set `DOTFILES_MSYS_ROOT` for a custom
 location (including `dot update`), or pass `-MsysRoot` for one run.
 
 ## Scripts
 
 - `bootstrap.ps1` obtains helpers and coordinates setup in PowerShell 7.
-- `scripts/dotfiles/windows/tools.ps1` runs isolated MSYS2 and prepares the renderer.
+- `scripts/dotfiles/windows/tools.ps1` starts native Nu with MSYS2 tools on its private PATH.
 - `scripts/dotfiles/windows/bootstrap.ps1` validates the checkout and host.
 - `scripts/dotfiles/windows/deploy.ps1` queries native destinations and delegates
-  configuration deployment to `scripts/dotfiles.sh` and its shared backend.
+  configuration deployment to `scripts/dotfiles/core/main.nu`.
 
 ## Installation flow
 
-- Default: preview. Only `-Apply` clones and prepares `.venv`. A full Stow
-  preview requires a prepared checkout.
+- Default: preview. Only `-Apply` clones. A full Stow preview requires a checkout.
 - Standalone `-Apply` downloads the `dotfiles-next` helper archive directly.
   A local invocation uses local helpers instead.
 - Reads its commit SHA from the ZIP metadata to check the checkout revision.
 - Creates a normal `dotfiles-next` checkout at `$HOME\.dotfiles`.
 - Checks profile destinations, competing psmux configs and native symlink permissions.
-- Installs the renderer dependencies in the checkout's `.venv`.
 - Validates `profiles/windows` and simulates all Stow groups before applying links.
-- Generates Atuin's [Nushell integration](nushell.md) when both tools are available.
+- Generates Atuin's [Nushell integration](nushell.md) when compatible Atuin is available.
 
 The archive and checkout revisions must match. A branch moving during download
 stops setup rather than resetting the checkout. Existing checkouts keep their
@@ -61,7 +59,7 @@ To use an existing prepared checkout, run its local
 `bootstrap.ps1 -RepositoryPath <checkout>`.
 
 File conflicts stop linking; files are not adopted or overwritten. The new
-checkout and renderer can remain after a later conflict. Resolve it and rerun.
+checkout can remain after a later conflict. Resolve it and rerun.
 No checkpoint files or automatic elevation are involved.
 
 ## Packages

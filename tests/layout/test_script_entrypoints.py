@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -29,28 +28,17 @@ class ScriptEntrypointTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn('Unknown command: not a command.', result.stderr)
 
-    def test_unix_runtime_finds_checkout_venv_and_preserves_override(self):
-        runtime = ROOT / 'scripts/dotfiles/unix/lib/runtime.sh'
-        env = os.environ.copy()
-        env.pop('DOTFILES_PYTHON', None)
-        expected = ROOT / '.venv/bin/python'
-        for override in (None, '/explicit interpreter/with spaces'):
-            with self.subTest(override=override):
-                if override:
-                    env['DOTFILES_PYTHON'] = override
-                result = subprocess.run(
-                    ['bash', '-c', 'source "$1"; printf "%s\\n%s\\n" "$dotfiles" "$python"',
-                     'runtime-test', str(runtime)],
-                    cwd=ROOT / 'tests', env=env, text=True, capture_output=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                directory, interpreter = result.stdout.splitlines()
-                self.assertEqual(directory, str(ROOT / 'scripts/dotfiles'))
-                if override:
-                    self.assertEqual(interpreter, override)
-                elif os.access(expected, os.X_OK):
-                    self.assertEqual(Path(interpreter).resolve(), expected.resolve())
-                else:
-                    self.assertEqual(interpreter, 'python3')
+    def test_nu_frontend_preserves_arguments_and_status_without_loading_config(self):
+        with tempfile.TemporaryDirectory() as temp:
+            exe = Path(temp) / 'nu'
+            exe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\nexit 23\n')
+            exe.chmod(0o755)
+            args = ['install-flyline', '--profile', 'linux', '--archive', 'my release.tar.gz']
+            result = subprocess.run([ROOT / 'scripts/dotfiles.sh', *args], cwd=temp, capture_output=True,
+                                    env={'PATH': temp + ':/usr/bin:/bin'}, text=True)
+            self.assertEqual(result.returncode, 23)
+            self.assertEqual(result.stdout.splitlines(), ['--no-config-file', '--no-history',
+                             str(ROOT / 'scripts/dotfiles/core/main.nu'), *args])
 
     def test_linux_reports_only_probe_atuin_version_and_offer_relevant_steps(self):
         with tempfile.TemporaryDirectory(prefix='dotfiles-check-') as temp:
@@ -58,9 +46,8 @@ class ScriptEntrypointTests(unittest.TestCase):
             home, bin_dir = root / 'home', root / 'bin'
             home.mkdir()
             bin_dir.mkdir()
-            for name in ('bash', 'dirname', 'git'):
+            for name in ('bash', 'dirname', 'git', 'nu'):
                 (bin_dir / name).symlink_to(shutil.which(name))
-            (bin_dir / 'python3').symlink_to(sys.executable)
             stow = bin_dir / 'stow'
             stow.write_text('#!/bin/sh\necho "stow (GNU Stow) version 2.4.1"\n')
             stow.chmod(0o755)
@@ -74,7 +61,7 @@ class ScriptEntrypointTests(unittest.TestCase):
                 '#!/bin/sh\nif [ "$*" = --version ]; then echo "atuin $VERSION (GO_GIT)"; exit; fi\n'
                 'echo unexpected > "$HOME/app-ran"\nexit 99\n')
             command = [str(ROOT / 'scripts/dotfiles.sh'), 'check-tools', '--profile', 'linux']
-            env = {'HOME': str(home), 'PATH': str(bin_dir), 'DOTFILES_PYTHON': sys.executable, 'VERSION': '18.12.1'}
+            env = {'HOME': str(home), 'PATH': str(bin_dir), 'VERSION': '18.12.1'}
             result = subprocess.run(command, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue(result.stdout.isascii())

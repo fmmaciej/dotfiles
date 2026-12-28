@@ -8,21 +8,22 @@ startup files in place.
 
 | Profile | Shell | Setup requirements |
 |---|---|---|
-| [linux](docs/installation.md#linux) | Bash | Bash, Git, GNU Stow, Python 3.11+ with `venv` and `ensurepip` |
+| [linux](docs/installation.md#linux) | Bash | Bash, Git, GNU Stow, Nushell 0.118+ |
 | [wsl](docs/installation.md#wsl) | Bash | Same as Linux, inside WSL with its own Linux HOME |
 | [mac](docs/installation.md#macos) | Zsh | Same as Linux for setup; Bash runs the bootstrap |
-| [windows](docs/packages/bootstrap.md) | PowerShell 7 | Windows x64, Git, `pwsh`, `powershell.exe`, MSYS2 with GNU Stow and Python 3.11+ |
+| [windows](docs/packages/bootstrap.md) | PowerShell 7 | Windows x64, Git, `pwsh`, `powershell.exe`, native Nushell 0.118+, MSYS2 with GNU Stow |
 | [linux-remote](docs/linux-remote.md#first-install) | Bash | Bash, Git with sparse checkout, curl, tar, gzip, xz, `sha256sum` or `shasum`, standard Unix tools |
 
 ## Configure your own HOME
 
 Start in an empty directory. If you're already in a `dotfiles-next`
 checkout, skip the download. The first run previews setup. Applying it
-prepares the checkout and Python renderer, checks for conflicts and links
-settings with GNU Stow. Your HOME must support symlinks.
+prepares the checkout, checks for conflicts and links settings with GNU Stow.
+Your HOME must support symlinks.
 
 **Install applications yourself.** Only missing tools in `Required` block
-setup. OpenCode and Nushell are optional.
+setup. [Nushell](docs/packages/nushell.md) runs local deployment scripts;
+your interactive shell stays the same. OpenCode is optional.
 
 ### Linux, WSL and macOS
 
@@ -52,7 +53,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-n
 
 Run these commands on the server. The bootstrap prepares a separate checkout and
 installs CLI tools with [remote-ssh](https://github.com/fmmaciej/remote-ssh).
-No sudo, Stow or Python is required. For an older installation,
+No sudo, Stow, Nushell or Python is required. For an older installation,
 [migrate before updating](docs/linux-remote.md#upgrading-an-older-installation).
 
 ```sh

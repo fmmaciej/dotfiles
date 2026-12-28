@@ -1,6 +1,6 @@
 """Isolated application startup and platform composition, never live sessions."""
 import os
-import importlib.util
+import json
 from pathlib import Path
 import pty
 import select
@@ -21,14 +21,11 @@ COLOR_DIR = ROOT / 'packages/common/.config/dotfiles/colors'
 class ApplicationTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == 'darwin' and shutil.which('yazi'), 'Native macOS Yazi required')
     def test_real_yazi_expands_mac_openers_without_starting_gui_apps(self):
-        import tomli_w
-        spec = importlib.util.spec_from_file_location('yazi_renderer', ROOT / 'scripts/dotfiles/core/render-config.py')
-        renderer = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(renderer)
         relative = '.config/yazi/yazi.toml'
-        config = tomllib.loads(renderer.render([
+        config = tomllib.loads(subprocess.check_output([
+            'nu', '-n', '--no-history', ROOT / 'scripts/dotfiles/core/render.nu',
             ROOT / 'packages/yazi' / relative, ROOT / 'packages/yazi-mac' / relative,
-        ]))
+        ], text=True))
         config_dir = self.home / '.config/yazi'
         config_dir.mkdir(parents=True)
         workspace = self.home / 'workspace'
@@ -53,7 +50,9 @@ class ApplicationTests(unittest.TestCase):
                 # Exercise each actual opener through Yazi's own expansion and
                 # process launcher. Only rule selection is made deterministic.
                 config['open']['rules'] = [{'url': '*', 'use': opener}]
-                (config_dir / 'yazi.toml').write_text(tomli_w.dumps(config))
+                (config_dir / 'yazi.toml').write_text(subprocess.check_output(
+                    ['nu', '-n', '--no-history', '--stdin', '-c', '$in | from json | to toml'],
+                    input=json.dumps(config), text=True))
                 log.unlink(missing_ok=True)
                 pid, master = pty.fork()
                 if pid == 0:
@@ -110,13 +109,14 @@ class ApplicationTests(unittest.TestCase):
         shutil.copytree(ROOT / 'packages' / name, self.home, dirs_exist_ok=True)
 
     def render_colors(self, *formats):
-        spec = importlib.util.spec_from_file_location('shared_colors', ROOT / 'scripts/dotfiles/core/render-config.py')
-        renderer = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(renderer)
+        colors = json.loads(subprocess.check_output([
+            'nu', '-n', '--no-history', '-c',
+            'use scripts/dotfiles/core/colors.nu *; render-colors $env.COLOR_DIR | to json -r'
+        ], cwd=ROOT, env=os.environ | {'COLOR_DIR': str(COLOR_DIR)}))
         target = self.home / '.config/dotfiles'
         target.mkdir(parents=True)
-        for extension, content in renderer.render_colors(COLOR_DIR, formats).items():
-            (target / f'colors.{extension}').write_text(content)
+        for extension in formats:
+            (target / f'colors.{extension}').write_text(colors[extension])
 
     @unittest.skipUnless(shutil.which('vim'), 'Vim required')
     def test_vim_unix_and_native_runtime_paths_keep_settings_and_plugins(self):

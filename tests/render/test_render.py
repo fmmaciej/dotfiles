@@ -1,5 +1,6 @@
-import importlib.util
 import json
+import os
+import subprocess
 from pathlib import Path
 import plistlib
 import tempfile
@@ -7,18 +8,36 @@ import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('renderer', ROOT / 'scripts/dotfiles/core/render-config.py')
-renderer = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(renderer)
 COLOR_SOURCE = ROOT / 'packages/common/.config/dotfiles/colors/vscode-dark-modern.toml'
+
+
+def nu(expression, **context):
+    code = ('use scripts/dotfiles/core/render.nu *; use scripts/dotfiles/core/colors.nu *; '
+            'try { ' + expression + ' | to json -r } catch {|err| print -e $err.msg; exit 1 }')
+    p = subprocess.run(['nu', '-n', '--no-history', '-c', code], cwd=ROOT, text=True, capture_output=True,
+                       env=os.environ | {k: str(v) for k, v in context.items()})
+    if p.returncode:
+        raise ValueError(p.stderr)
+    return json.loads(p.stdout)
+
+
+def render(paths):
+    return nu('render-toml ($env.SOURCES | from json)', SOURCES=json.dumps(list(map(str, paths))))
+
+
+def colors(directory):
+    return nu('render-colors $env.COLOR_DIR --all', COLOR_DIR=directory)
 
 
 class RendererTests(unittest.TestCase):
     def test_packages_ship_the_selected_palette(self):
-        for path, expected in renderer.packaged_colors(ROOT / 'packages').items():
+        outputs = nu('packaged-colors ($env.PWD | path join packages)')
+        self.assertEqual(len(outputs), 11)
+        for item in outputs:
+            path, expected = Path(item['path']), item['content']
             with self.subTest(path=path):
                 self.assertEqual(path.read_text(), expected,
-                                 'Run python3 scripts/dotfiles/core/render-config.py --refresh-colors')
+                                 'Run nu -n scripts/dotfiles/core/render.nu --refresh-colors')
         config = tomllib.loads((ROOT / 'packages/starship/.config/starship.toml').read_text())
         self.assertEqual(config['palette'], 'dotfiles')
 
@@ -29,9 +48,9 @@ class RendererTests(unittest.TestCase):
             (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace(
                 '#007acc', '#123456').replace('#9cdcfe', '#abcdef'))
             (directory / 'unused.toml').write_text('not valid TOML')
-            formats = ('lua', 'tmux', 'json', 'starship', 'skim', 'atuin', 'yazi')
-            result = renderer.render_colors(directory, formats)
-            self.assertEqual(result, renderer.render_colors(directory, formats))
+            result = colors(directory)
+            self.assertEqual(len(result), 13)
+            self.assertEqual(result, colors(directory))
             self.assertIn('accent = "#123456"', result['lua'])
             self.assertIn('set -g @accent "#123456"', result['tmux'])
             self.assertEqual(json.loads(result['json'])['accent'], '#123456')
@@ -47,10 +66,13 @@ class RendererTests(unittest.TestCase):
             self.assertNotIn('filetype', yazi)
 
     def test_editor_colors_follow_the_same_tokens_and_selection(self):
-        colors = tomllib.loads(COLOR_SOURCE.read_text())
-        colors['brights'][2] = '#abcdef'
-        colors.update(selection_foreground='#012345', selection_background='#fedcba')
-        output = renderer.editor_colors(colors, ('flyline', 'psreadline'))
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / 'active').write_text('custom\n')
+            (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace(
+                '#b5cea8', '#abcdef').replace('selection_foreground = "#d4d4d4"', 'selection_foreground = "#012345"')
+                .replace('#264f78', '#fedcba'))
+            output = colors(directory)
         flyline = dict(line.split('=', 1) for line in output['flyline'].splitlines())
         powershell = json.loads(output['psreadline'])
         self.assertEqual(flyline['recognised-command'], '#abcdef')
@@ -65,7 +87,7 @@ class RendererTests(unittest.TestCase):
             directory = Path(temp)
             (directory / 'active').write_text('custom\n')
             (directory / 'custom.toml').write_text(COLOR_SOURCE.read_text().replace('#dcdcaa', '#123456'))
-            result = renderer.render_colors(directory, ('vim', 'bat', 'eza', 'opencode'))
+            result = colors(directory)
             self.assertIn('highlight Function guifg=#123456', result['vim'])
             theme = plistlib.loads(result['bat'].encode())
             function, = [rule for rule in theme['settings'] if 'entity.name.function' in rule.get('scope', '')]
@@ -90,7 +112,7 @@ class RendererTests(unittest.TestCase):
             ]:
                 path.write_text(text)
                 with self.assertRaisesRegex(ValueError, error):
-                    renderer.render_colors(directory, ('tmux',))
+                    colors(directory)
 
     def test_color_selector_requires_a_single_existing_set_name(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -100,15 +122,15 @@ class RendererTests(unittest.TestCase):
                 with self.subTest(value=value):
                     selector.write_text(value)
                     with self.assertRaisesRegex(ValueError, r'/active: expected one set name'):
-                        renderer.render_colors(directory, ('tmux',))
+                        colors(directory)
             selector.write_text('not-present\n')
             with self.assertRaisesRegex(ValueError, r'not-present\.toml'):
-                renderer.render_colors(directory, ('tmux',))
+                colors(directory)
 
     def test_yazi_platforms_use_supported_sorting_and_opener_syntax(self):
         for profile in ('mac', 'wsl', 'windows'):
             relative = '.config/yazi/yazi.toml'
-            parsed = tomllib.loads(renderer.render([
+            parsed = tomllib.loads(render([
                 ROOT / 'packages/yazi' / relative,
                 ROOT / f'packages/yazi-{profile}' / relative,
             ]))
@@ -125,22 +147,23 @@ class RendererTests(unittest.TestCase):
                     self.assertIn('%s', command['run'])
 
     def test_recursive_merge_preserves_base_and_replaces_lists(self):
-        base = {'one': {'keep': True, 'change': 1}, 'list': [1, 2]}
-        result = renderer.merge(base, {'one': {'change': 2}, 'list': [3]})
-        self.assertEqual(result, {'one': {'keep': True, 'change': 2}, 'list': [3]})
-        self.assertEqual(base['list'], [1, 2])
-        self.assertEqual(renderer.merge(result, {'one': {'new': 4}})['one']['change'], 2)
+        with tempfile.TemporaryDirectory() as temp:
+            base, overlay = (Path(temp) / name for name in ('base.toml', 'overlay.toml'))
+            base.write_text('one = {keep=true,change=1}\nlist = [{old=1}, {extra=2}]\n')
+            overlay.write_text('one = {change=2}\nlist = [{new=3}]\n')
+            result = tomllib.loads(render([base, overlay]))
+            self.assertEqual(result, {'one': {'keep': True, 'change': 2}, 'list': [{'new': 3}]})
 
     def test_all_platform_configs_parse_and_are_deterministic(self):
         for base in ('yazi', 'atuin'):
             relative = f'.config/{base}/{"yazi" if base == "yazi" else "config"}.toml'
-            for profile in ('mac', 'wsl', 'windows'):
+            for profile in ('linux', 'mac', 'wsl', 'windows'):
                 sources = [ROOT / 'packages' / base / relative]
                 overlay = ROOT / 'packages' / f'{base}-{profile}' / relative
                 if overlay.is_file():
                     sources.append(overlay)
-                first = renderer.render(sources)
-                self.assertEqual(first, renderer.render(sources))
+                first = render(sources)
+                self.assertEqual(first, render(sources))
                 parsed = tomllib.loads(first)
                 self.assertTrue(parsed)
                 if base == 'atuin':

@@ -58,7 +58,7 @@ Yazi selection, and `v` starts Vim.
   Cancelling leaves the input untouched; closing the picker redraws the prompt.
 - Neither uses PSFzf or an `fzf=sk` alias.
 
-## Optional Nushell
+## Interactive Nushell
 
 Run `nu` to enter [Nushell](nushell.md), and `exit` to return. PowerShell remains
 the WezTerm/psmux default; no profile automatically starts Nu.

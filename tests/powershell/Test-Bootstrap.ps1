@@ -35,7 +35,8 @@ try {
 
     $Checkout = Join-Path $Fixture 'checkout with spaces'
     New-Item -ItemType Directory -Path (Join-Path $Checkout '.git') -Force | Out-Null
-    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1', 'packages/psmux/.tmux.conf')) {
+    foreach ($Relative in @('bootstrap.ps1', 'scripts/dotfiles/windows/tools.ps1', 'scripts/dotfiles/windows/bootstrap.ps1',
+                            'scripts/dotfiles/core/main.nu', 'packages/psmux/.tmux.conf')) {
         $File = Join-Path $Checkout $Relative
         New-Item -ItemType Directory -Path (Split-Path -Parent $File) -Force | Out-Null
         Set-Content -LiteralPath $File -Value '# synthetic'
@@ -99,9 +100,9 @@ try {
     }
 
     # Capture the deployment command rather than invoking MSYS2 or Stow.
-    function Invoke-Msys {
-        param([string] $MsysRoot, [string] $Command, [string[]] $Arguments)
-        $script:DeployCommand = $Command
+    function Invoke-DotfilesNu {
+        param([string] $MsysRoot, [hashtable] $Variables, [string[]] $Arguments)
+        $script:DeployCommand = $Variables
         $script:DeployArguments = $Arguments
     }
     $script:WindowsProfileExit = 0
@@ -114,12 +115,10 @@ try {
     function nu { $global:LASTEXITCODE = 0; return (Join-Path $HOME 'Nu Data/vendor/autoload') }
     function atuin { $global:LASTEXITCODE = 0; return '# synthetic Nu init' }
     Invoke-DotfilesDeployment -Repository $Checkout -MsysRoot 'synthetic' -Action install -Apply -Summary
-    Assert-True ($script:DeployArguments[0] -eq $Checkout -and $script:DeployArguments[1] -eq $HOME) 'Stow paths were changed/split'
-    Assert-True ($script:DeployArguments[2] -eq (Split-Path -Parent $PROFILE.CurrentUserAllHosts)) 'PowerShell 7 must use its actual PROFILE directory'
-    Assert-True ($script:DeployArguments[3] -eq (Join-Path $HOME 'OneDrive - fixture/Documents/WindowsPowerShell')) 'Windows PowerShell must use its own PROFILE directory, preserving spaces'
-    Assert-True ($script:DeployArguments[-2] -eq 'install' -and $script:DeployArguments[-1] -eq '--apply') 'Bootstrap must explicitly request install/apply'
-    Assert-True ($script:DeployCommand -match 'set -e' -and $script:DeployCommand -notmatch '--adopt|--override') 'Conflicts must stop deployment'
-    Assert-True ($script:DeployCommand -match 'scripts/dotfiles.sh' -and $script:DeployCommand -match '--profile windows') 'Use the shared profile frontend, not a second package list'
+    Assert-True ($script:DeployArguments[2] -eq (Join-Path $Checkout 'scripts/dotfiles/core/main.nu') -and $script:DeployCommand.HOME -eq $HOME) 'Nu paths were changed/split'
+    Assert-True ($script:DeployCommand.DOTFILES_PWSH_TARGET -eq (Split-Path -Parent $PROFILE.CurrentUserAllHosts)) 'PowerShell 7 must use its actual PROFILE directory'
+    Assert-True ($script:DeployCommand.DOTFILES_WINPS_TARGET -eq (Join-Path $HOME 'OneDrive - fixture/Documents/WindowsPowerShell')) 'Windows PowerShell must use its own PROFILE directory, preserving spaces'
+    Assert-True (($script:DeployArguments[3..7] -join ' ') -eq 'install --profile windows --apply --summary') 'Use the shared Nu deployment engine'
     $script:DeployCommand = $null
     $script:WindowsProfileExit = 1
     $Rejected = $false
@@ -199,9 +198,10 @@ try {
     $Report = $Ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
         $n.Name -eq 'Show-DotfilesTools'}, $true)
     . ([scriptblock]::Create($Report.Extent.Text))
+    function nu { $global:LASTEXITCODE = 0; '0.118.0' }
     function global:Get-Command {
         param([string] $Name, [object] $CommandType, [object] $ErrorAction)
-        if ($Name -in 'pwsh','powershell.exe','git' -and $Name -ne $global:DotfilesTestMissingCommand) {
+        if ($Name -in 'pwsh','powershell.exe','git','nu' -and $Name -ne $global:DotfilesTestMissingCommand) {
             [pscustomobject]@{ Name = $Name }
         }
     }
@@ -214,7 +214,9 @@ try {
     . ([scriptblock]::Create($Report.Extent.Text.Replace('bash.exe','bash.ps1')))
     $Output = @(Show-DotfilesTools $Msys 6>&1)
     Assert-True ($Output[-1] -eq $true -and ($Output -match 'scoop install .*skim')) 'Missing apps should only suggest installation'
-    Assert-True (($Output -match 'MISSING.*opencode') -and ($Output -match 'MISSING.*nu')) 'Report optional tools'
+    Assert-True (($Output -match 'MISSING.*opencode') -and ($Output -match 'OK.*nu')) 'Report required Nu and optional OpenCode'
+    $global:DotfilesTestMissingCommand = 'nu'
+    Assert-True (-not (Show-DotfilesTools $Msys 6>$null)) 'Missing Nu must block setup'
     $global:DotfilesTestMissingCommand = 'git'
     Assert-True (-not (Show-DotfilesTools $Msys 6>$null)) 'Missing Git must block setup'
     Write-Output 'PASS: checkout guards, deployment, plugins, loader, Yazi, shared palette and standalone report'

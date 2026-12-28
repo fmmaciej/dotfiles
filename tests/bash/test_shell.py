@@ -178,11 +178,11 @@ EOS''')
             "integrate-wsl", "--profile", "wsl", "--check-host", "demo",
         ])
 
-    def test_dot_diagnostics_work_without_python(self):
+    def test_dot_diagnostics_work_without_nu(self):
         (self.bin / 'bash').symlink_to('/bin/bash')
         r = self.bash('PATH="$HOME/mocks"; dot check-tools; dot guide',
                       extra={'WSL_DISTRO_NAME': 'test'})
-        self.assertIn('[MISSING] python3', r.stdout)
+        self.assertIn('[MISSING] nu', r.stdout)
         self.assertIn('dot wsl (preview)', r.stdout)
         self.assertEqual(r.returncode, 0, r.stderr)
 

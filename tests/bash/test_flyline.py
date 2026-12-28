@@ -14,7 +14,7 @@ import unittest
 from test_shell import Fixture, REPO
 
 
-INSTALLER = REPO / "scripts/dotfiles/unix/lib/install-flyline.sh"
+INSTALLER = REPO / "scripts/dotfiles/core/flyline.nu"
 
 
 class InstallerTests(Fixture):
@@ -27,10 +27,9 @@ class InstallerTests(Fixture):
         self.prefix = self.home / ".local/share/dotfiles/flyline"
         self.command("uname", 'if [[ "$1" == -s ]]; then printf "%s\\n" "${MOCK_SYSTEM:-Linux}"; else printf "x86_64\\n"; fi')
         self.command("getconf", 'printf "%s\\n" "${MOCK_LIBC:-glibc 2.41}"')
-        for tool in ("sha256sum", "mv"):
-            # GNU mv's -T is required on the actual Linux target.
-            executable = shutil.which("g" + tool) or shutil.which(tool)
-            (self.bin / tool).symlink_to(executable)
+        (self.bin / 'bash').symlink_to(self.bash_path)
+        (self.bin / 'mv').symlink_to(shutil.which('gmv') or shutil.which('mv'))
+        shutil.copy(INSTALLER.with_name('paths.nu'), self.home)
         self.command("curl", '''
 [[ ${FAIL_DOWNLOAD:-0} != 1 ]] || exit 22
 while [[ $# -gt 0 ]]; do
@@ -68,11 +67,13 @@ cp "$FIXTURE_ARCHIVE" "$output"
         # Only the isolated fixture copy gets a synthetic digest; production pins
         # the real release bytes and has no checksum/version environment override.
         source = INSTALLER.read_text()
-        self.assertRegex(source, r"SHA256='[0-9a-f]{64}'")
-        script = self.home / "install-fixture.sh"
-        script.write_text(re.sub(r"(?m)^SHA256='[^']+'$", f"SHA256='{digest}'", source))
-        args = [] if download else [str(archive)]
-        return subprocess.run([self.bash_path, str(script), *args], env=self.env | {"FIXTURE_ARCHIVE": str(archive)} | (extra or {}), capture_output=True, text=True, timeout=10)
+        self.assertRegex(source, r"const digest = '[0-9a-f]{64}'")
+        script = self.home / "flyline.nu"
+        script.write_text(re.sub(r"(?m)^const digest = '[^']+'$", f"const digest = '{digest}'", source))
+        cmd = 'use flyline.nu *; try { install-flyline true ' + ('null' if download else '$env.FIXTURE_ARCHIVE') + ' } catch {|e| print -e $e.msg; exit 1 }'
+        return subprocess.run([shutil.which('nu'), '-n', '--no-history', '-c', cmd], cwd=self.home,
+                              env=self.env | {"FIXTURE_ARCHIVE": str(archive)} | (extra or {}),
+                              capture_output=True, text=True, timeout=10)
 
     def test_valid_local_install_is_idempotent(self):
         archive, digest = self.archive()

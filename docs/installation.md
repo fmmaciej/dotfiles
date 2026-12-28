@@ -26,39 +26,39 @@ then WSL detection, Darwin and finally Linux. `--apply` refuses to switch an
 installed profile.
 
 Preview checks prerequisites and lists missing programs without downloading
-anything. With the checkout and renderer ready, it also reports conflicts
+anything. With the checkout available, it also reports conflicts
 and counts planned links. Use [manual preview](#preview-and-apply-linux)
-for individual paths. `--apply` prepares `.venv`, installs the renderer
-requirements there and checks all destinations before linking.
+for individual paths. `--apply` checks all destinations before linking.
 
 Review each `[CONFLICT]` (often `~/.bashrc` or `~/.bash_profile`), save what
 you need and move conflicting files aside yourself. Rerun the preview and
-`--apply` to reuse the checkout and `.venv`. Stow does not manage
+`--apply` to reuse the checkout. Stow does not manage
 `~/.bash_history`. [Importing it into Atuin](packages/atuin.md#linux-and-linux-over-ssh) is optional.
 
 ### Linux prerequisites
 
-Choose **one** of the following sets of deployment tools. You need Python 3.11+
-with venv and ensurepip, GNU Stow, Git, Bash and a filesystem supporting symlinks.
+Install [Nushell 0.118+](https://www.nushell.sh/book/installation.html) as
+`nu` on PATH. Check `nu --version`. Then install Bash, Git and GNU Stow
+using **one** of the following commands. Your filesystem must support symlinks.
 The bootstrap never runs sudo. `curl` is only needed for the standalone download.
 
 **Ubuntu 24.04+ or Debian 12+**
 
 ```sh
 sudo apt update
-sudo apt install bash git stow python3 python3-venv
+sudo apt install bash git stow
 ```
 
 **Fedora 45**
 
 ```sh
-sudo dnf install bash git-core stow python3 python3-pip
+sudo dnf install bash git-core stow
 ```
 
 **Void Linux**
 
 ```sh
-sudo xbps-install -S bash git stow python3 python3-pip
+sudo xbps-install -S bash git stow
 ```
 
 ### Linux applications
@@ -119,15 +119,6 @@ git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git "$HOME
 cd "$HOME/.dotfiles"
 ```
 
-### Prepare the renderer
-
-From the checkout, for any local Unix profile:
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r scripts/dotfiles/core/requirements-render.txt
-```
-
 ### Preview and apply Linux
 
 ```sh
@@ -161,8 +152,8 @@ From a local checkout in non-admin PowerShell 7:
 ```
 
 See [Windows bootstrap](packages/bootstrap.md) for prerequisites, optional
-Scoop commands and standalone download. Only `-Apply` prepares the renderer
-and links settings. Install applications and plugins yourself.
+Scoop commands and standalone download. Only `-Apply` links settings.
+Install applications and plugins yourself.
 
 For configuration only, run these from the checkout:
 
@@ -188,8 +179,8 @@ dot guide
 ```
 
 Install [Linux applications](#linux-applications) inside WSL. Bash 5.3 is
-only needed for [Flyline](packages/flyline.md#install-on-wsl). OpenCode,
-Nu and Windows interop are optional.
+only needed for [Flyline](packages/flyline.md#install-on-wsl). Use the Linux
+`nu` binary inside WSL. OpenCode and Windows interop are optional.
 
 To reuse Windows SSH settings and host names, see [Windows integration](wsl.md).
 This is a separate, optional step outside Stow.
@@ -201,7 +192,7 @@ The shared Bash bootstrap deploys the existing Zsh profile. OpenCode is
 optional. Example tools with Homebrew:
 
 ```sh
-brew install git stow python bash zsh fzf fd ripgrep bat tmux vim yazi \
+brew install git stow nushell bash zsh fzf fd ripgrep bat tmux vim yazi \
   urlview rtorrent cmus just rsync
 brew install --cask wezterm visual-studio-code
 ```
@@ -228,8 +219,12 @@ plugins. Install SF Mono and Symbols Nerd Font if desired. Start WezTerm after s
 For exact bat preview colors, [build the theme cache](packages.md#file-previews-and-listings)
 in a fresh configured shell after installation or a palette change.
 
+Upgrading from the Python installer? Install `nu` 0.118+ before `dot update`.
+Existing links and `.generated/` paths are reused. The old checkout-local
+`.venv` is ignored and can be removed manually if you no longer need it.
+
 From local Bash, Zsh or PowerShell, review `dot status` and run `dot update`.
-This pulls with `--ff-only`, prepares the renderer, checks conflicts and
+This pulls with `--ff-only`, renders settings, checks conflicts and
 redeploys the active profile. It does not update applications or share SSH.
 If deployment fails after the pull, the checkout stays updated. Resolve the
 conflict and rerun the local bootstrap. `dot pull` alone only runs Git.
@@ -238,10 +233,10 @@ Before removing packages or changing profiles, see [uninstall](#uninstall-and-pr
 ## Deployment model
 
 Profiles are explicit package-name lists in `profiles/`. The public entry points
-`scripts/dotfiles.sh` and `scripts/dotfiles.ps1` forward arguments to their
-platform CLIs. The shared Python 3.11+ deployment helper uses GNU Stow with
-`--no-folding` and per-file conflict checks. PowerShell queries native destinations
-and invokes that same backend through MSYS2.
+`scripts/dotfiles.sh` and `scripts/dotfiles.ps1` launch the shared Nushell
+engine without user config or history. It uses GNU Stow with `--no-folding`
+and per-file conflict checks. PowerShell queries native destinations and
+gives the native `nu` process access to MSYS2 utilities.
 
 ## Script layout
 
@@ -250,16 +245,13 @@ scripts/
 ├── dotfiles.sh                 # public Unix entry point
 ├── dotfiles.ps1                # public Windows entry point
 └── dotfiles/
-    ├── core/                   # shared deployment, renderer and dependencies
-    ├── unix/
-    │   ├── cli.sh              # command routing
-    │   ├── commands/           # individual command entry points
-    │   └── lib/                # runtime and Unix tool helpers
+    ├── core/                   # main.nu, profile, Stow, rendering, Flyline and WSL modules
+    ├── unix/lib/dot.sh         # shared Bash/Zsh function
     ├── windows/
     │   ├── cli.ps1             # command routing and validation
     │   ├── bootstrap.ps1       # checkout, host and plugin setup helpers
-    │   ├── tools.ps1           # MSYS2 and renderer helpers
-    │   └── deploy.ps1          # native paths and MSYS2 bridge
+    │   ├── tools.ps1           # native Nu process with isolated MSYS2 tools
+    │   └── deploy.ps1          # native paths and optional Atuin autoload
     └── test.py                 # portable test runner
 ```
 
@@ -267,11 +259,8 @@ The root `bootstrap.ps1` remains the Windows setup entry point.
 
 ## Setup versus deployment
 
-The shell frontend selects `.venv/bin/python`, falling back to `python3` for
-commands that need only the standard library. `DOTFILES_PYTHON` explicitly selects
-another interpreter. Python must be 3.11+. Missing renderer dependencies are
-reported; preview/check/uninstall never install them. Windows bootstrap explicitly
-prepares the MSYS2 Python environment.
+The standalone bootstraps provide diagnostics even when `nu` is missing.
+No separate renderer installation is needed.
 
 `install` and `uninstall` preview by default. Choose either `--dry-run` or
 `--apply`, never both. `check-tools` accepts neither. For help:
@@ -286,10 +275,10 @@ prepares the MSYS2 Python environment.
 
 Installation checks every destination and detects collisions across the entire
 profile, including file/directory collisions and redirected Windows targets.
-Case-only aliases are checked using the destination's filename case policy, not
-the selected profile or the staging volume. If that policy cannot be determined
-for a possible collision, the installer stops rather than guessing. Collision
-diagnostics identify both paths.
+Package-relative paths must use printable ASCII. Case-only collisions are
+rejected even on case-sensitive filesystems. Avoid ambiguous Stow names
+(` => `), trailing spaces or periods, colons, backslashes and all-dot path
+components. HOME and checkout paths may contain spaces and Unicode.
 
 Ordinary files, foreign or broken symlinks, and symlinked parent directories are
 conflicts. An absolute symlink is foreign even if it points to the expected
@@ -386,12 +375,13 @@ query their current destinations, but does not call `atuin init`.
 
 ## Development checks
 
+Only the portable test runner needs Python 3.11+ (standard library).
 For integration coverage, point `REMOTE_SSH_TEST_RUNTIME` at a trusted
 matching remote-ssh checkout before running the portable suite.
 
 ```sh
 node --test tests/opencode/*.test.mjs
-.venv/bin/python -B scripts/dotfiles/test.py
+python3 -B scripts/dotfiles/test.py
 ```
 
 Native/mock PowerShell checks live in `tests/powershell/Test-*.ps1`; execute each in

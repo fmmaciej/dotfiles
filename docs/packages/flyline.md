@@ -37,8 +37,8 @@ container, see the [Fedora 45 workaround](../linux-remote.md#fedora-45-archive-e
 )
 ```
 
-For Flyline, also check the Bash and glibc requirements above and install
-diffutils and grep. Run the same checksum-verifying helper used by WSL:
+For Flyline, check the Bash and glibc requirements above.
+Run the same checksum-verifying helper used by WSL:
 
 ```bash
 dot install-flyline --apply
@@ -58,11 +58,9 @@ Install the published release:
 bash "$HOME/.dotfiles/scripts/dotfiles.sh" install-flyline --profile wsl --apply
 ```
 
-The installer verifies the SHA-256 embedded in the script. It needs GNU coreutils
-(including `sha256sum`), `cmp` from **`diffutils`**, `tar`, `gzip` and `grep`.
-Downloading the asset also requires `curl`. Minimal Fedora images may need
-`sudo dnf install diffutils` to provide `cmp`; the package is also named
-`diffutils` on Ubuntu, Debian and Void Linux. Flyline activates when a new
+The Nushell installer verifies the SHA-256 embedded in the script. It needs
+GNU coreutils, `tar`, `gzip` and `getconf`. Downloading the asset also
+requires `curl`. Flyline activates when a new
 interactive Bash loads the configuration.
 
 For an offline install or testing **before publication**, transfer the prepared

@@ -26,7 +26,7 @@ by [remote-ssh](https://github.com/fmmaciej/remote-ssh/tree/dotfiles-next).
 | [Bash](https://www.gnu.org/software/bash/) / [Flyline](packages/flyline.md) | + | + | - | + | - |
 | [Zsh](https://zsh.sourceforge.io/) / [Oh My Zsh](https://ohmyz.sh/) | - | - | - | - | + |
 | [PowerShell 7, PSReadLine, CompletionPredictor](packages/powershell.md) | - | - | + | - | - |
-| [Nushell](packages/nushell.md) | + | - | + | - | - |
+| [Nushell interactive integration](packages/nushell.md) | + | - | + | - | - |
 | Finder | [skim](https://github.com/skim-rs/skim) | skim | skim | skim | [fzf](https://github.com/junegunn/fzf) |
 | [Navi](packages/navi.md) | + | + | sheets only | + | - |
 | [WezTerm](packages/wezterm.md) | - | + | + | - | + |
@@ -93,10 +93,10 @@ its colors. To select it, write its name without `.toml` on a single line in
 [`colors/active`](../packages/common/.config/dotfiles/colors/active).
 
 After changing the selection or editing the active set, run this in the full
-checkout with Python 3.11+:
+checkout with Nushell 0.118+:
 
 ```sh
-python3 scripts/dotfiles/core/render-config.py --refresh-colors
+nu --no-config-file --no-history scripts/dotfiles/core/render.nu --refresh-colors
 ```
 
 Commit the palette and the refreshed package files together. The renderer test
@@ -138,7 +138,7 @@ outputs to these destinations:
 | `colors-atuin` | `~/.config/atuin/themes/dotfiles.toml` |
 | `colors-yazi` | `~/.config/yazi/theme.toml` |
 
-No Python is needed to read the outputs at application startup.
+Applications read their native outputs directly at startup.
 
 GNU tmux and psmux read the colors even outside WezTerm. WezTerm uses bright
 blue for focus, bright red/yellow for battery warnings and the dim foreground
@@ -169,12 +169,12 @@ where it is optional. These packages do not change the default `ls` command.
 
 For local Stow installs, Yazi and Atuin source packages are renderer inputs,
 never direct HOME links. The remote session uses the selected base files directly.
-The small renderer uses stdlib `tomllib` and pinned `tomli-w==1.2.0`:
+The Nushell renderer uses `from toml`, `merge deep --strategy overwrite` and `to toml`:
 
 1. Read the base input and selected platform overlay.
 2. Recursively merge tables. A scalar or complete array replaces the base value;
    arrays are never implicitly appended. Source data is not mutated.
-3. Serialize deterministically in source insertion order and parse back to verify.
+3. Serialize deterministically and parse back to verify.
 4. On apply only, publish under `.generated/<profile>/<application>/` and link with
    Stow. Comments remain in source, not in the generated TOML except its header.
 
@@ -208,11 +208,12 @@ application is also used remotely, point it at its selected checkout files;
 adding it to `profiles/linux-remote` alone does not make it read them.
 
 1. Add `packages/<name>/` with the application's expected HOME-relative files.
+   Follow the [portable filename rules](installation.md#conflict-protection).
 2. Add the name to relevant profiles.
 3. Prefer native includes/modules for differences. Add `<name>-<platform>` only
    when there is a real difference; it must not claim a base-owned target file.
-4. If a format truly requires rendering, add an explicit entry to `RENDERED` in
-   `scripts/dotfiles/core/deploy.py`, plus renderer/deployment tests. There is no generic
+4. If a format truly requires rendering, add an explicit case in
+   `scripts/dotfiles/core/profiles.nu`, plus renderer/deployment tests. There is no generic
    templating language or implicit suffix-based renderer discovery.
 5. Extend the relevant tool list, app docs and tests.
 

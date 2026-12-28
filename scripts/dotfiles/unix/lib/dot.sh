@@ -14,7 +14,7 @@ dot() {
       command bash "$repo/bootstrap.sh" --profile "$selected" --apply
       ;;
     check-tools|guide)
-      # Diagnostics must work even when Python or the renderer is missing.
+      # Diagnostics must also work before Nushell is installed.
       if [[ $# != 1 ]]; then printf 'Usage: dot %s\n' "$action" >&2; return 2; fi
       command bash "$repo/bootstrap.sh" "--$action"
       ;;

@@ -1,4 +1,11 @@
-# Optional Nushell
+# Nushell
+
+## Local deployment
+
+Install `nu` 0.118+ on each local system. It runs deployment, rendering and
+optional setup commands without loading your Nu configuration or history.
+Interactive use is optional. The [package matrix](../packages.md) describes
+interactive integration, not the deployment runtime.
 
 ## Linux over SSH
 
@@ -23,7 +30,7 @@ Return to PowerShell with:
 exit
 ```
 
-- `nu` is Scoop's normal Nushell executable, not an alias or wrapper.
+- `nu` is the native Nushell executable, not an alias or wrapper.
 - PowerShell remains the default for WezTerm, psmux sessions and new panes.
 - No startup profile automatically enters Nu or changes the Windows default shell.
 - Nushell uses its own syntax, prompt and configuration. PowerShell functions such
@@ -38,9 +45,7 @@ exit
   into `vendor/autoload`. The `nushell` profile package selects this operation.
 - Native Nu autoload loads this integration on launch. No edits to an existing
   `config.nu` or `env.nu`, shell replacement, history import or account login occur.
-- Install Nu and Atuin separately. `dot update` refreshes the generated file
-  when both commands work. Otherwise deployment skips this integration and
-  leaves previous links alone. Uninstall while Nu is available so the installer
-  can locate and remove the owned link.
+- `dot update` refreshes the generated file when Atuin is available and
+  compatible. Otherwise it leaves previous links alone.
 
 [Nushell configuration and autoload](https://www.nushell.sh/book/configuration.html)

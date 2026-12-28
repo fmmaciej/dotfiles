@@ -16,8 +16,17 @@ function Show-DotfilesTools {
     $Suggestions = @()
     $Packages = @{ sk = 'skim'; rg = 'ripgrep' }
     Write-Host "`nRequired:"
-    foreach ($Name in 'git', 'pwsh', 'powershell.exe') {
+    foreach ($Name in 'git', 'pwsh', 'powershell.exe', 'nu') {
         if (Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue) {
+            if ($Name -eq 'nu') {
+                $Version = & nu --version
+                if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^(\d+)\.(\d+)\.' -or
+                    ([int]$Matches[1] -eq 0 -and [int]$Matches[2] -lt 118)) {
+                    Write-Host '  [MISSING] nu (Nushell 0.118+)'
+                    $Missing += $Name
+                    continue
+                }
+            }
             Write-Host "  [OK]      $Name"
         } else {
             Write-Host "  [MISSING] $Name"
@@ -31,10 +40,9 @@ function Show-DotfilesTools {
         $Probe = @'
 export PATH=/usr/bin:/bin
 failed=0
-for name in bash perl cygpath stow python3; do
+for name in bash perl cygpath stow readlink; do
   if ! command -v "$name" >/dev/null ||
-     { [[ $name == stow ]] && [[ $(stow --version) != *"GNU Stow"* ]]; } ||
-     { [[ $name == python3 ]] && ! python3 -IB -c 'import sys,venv,ensurepip; sys.exit(sys.version_info < (3,11))' 2>/dev/null; }; then
+     { [[ $name == stow ]] && [[ $(stow --version) != *"GNU Stow"* ]]; }; then
     echo "  [MISSING] $name"
     failed=1
   else
@@ -46,8 +54,7 @@ exit "$failed"
         & $Bash --noprofile --norc -c ($Probe.Replace("`r", '')) | Out-Host
         if ($LASTEXITCODE -ne 0) {
             $Missing += 'MSYS2 dependencies'
-            Write-Host '  MSYS2: pacman -S --needed stow python python-pip'
-            Write-Host '  Python 3.11+ with venv and ensurepip required.'
+            Write-Host '  MSYS2: pacman -S --needed stow'
         }
     } else {
         Write-Host '  [MISSING] MSYS2 (specify -MsysRoot if installed elsewhere)'
@@ -56,7 +63,7 @@ exit "$failed"
     }
     $Groups = [ordered]@{
         Applications = @('psmux','vim','starship','yazi','atuin','sk','fd','rg','sd','bat','eza','zoxide')
-        Optional = @('opencode','nu','wezterm','ffmpeg','ffprobe','7z','jq','pdftoppm')
+        Optional = @('opencode','wezterm','ffmpeg','ffprobe','7z','jq','pdftoppm')
     }
     foreach ($Group in $Groups.Keys) {
         Write-Host "`n${Group}:"
@@ -144,7 +151,7 @@ if ($CheckTools) { return }
 if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Run bootstrap.ps1 in PowerShell 7 (pwsh).' }
 if ($Revision -and $Revision -cnotmatch '^[0-9a-f]{40}$') { throw 'Expected a full Git commit SHA.' }
 if (-not $Apply -and -not (Test-Path -LiteralPath $RepositoryPath)) {
-    Write-Host 'Preview only. -Apply clones dotfiles-next, prepares .venv and checks conflicts before linking.'
+    Write-Host 'Preview only. -Apply clones dotfiles-next and checks conflicts before linking.'
     return
 }
 if ((Test-Path -LiteralPath $RepositoryPath) -and
@@ -193,13 +200,7 @@ try {
     . (Join-Path $Source 'scripts/dotfiles/windows/tools.ps1')
     . (Join-Path $Source 'scripts/dotfiles/windows/deploy.ps1')
     Assert-DotfilesHost
-    if ($Apply) {
-        Assert-NativeSymlinks
-        Ensure-Renderer -Repository $Repository -MsysRoot $MsysRoot
-    } elseif (-not (Test-Path -LiteralPath (Join-Path $Repository '.venv/pyvenv.cfg'))) {
-        Write-Host 'Preview only. -Apply prepares .venv and checks conflicts before linking.'
-        return
-    }
+    if ($Apply) { Assert-NativeSymlinks }
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot $MsysRoot -Action install -Apply:$Apply -Summary
     if ($Apply) { Show-DotfilesGuide; Write-Host "`nDone." }
 } finally {

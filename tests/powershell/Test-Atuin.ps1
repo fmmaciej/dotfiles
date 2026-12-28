@@ -20,7 +20,7 @@ $script:KeyHandlers = @{}
 
 function Get-Command {
     param([string] $Name, [object] $ErrorAction)
-    if ($Name -eq 'sk' -or ($Name -eq 'nu' -and $script:NuAvailable) -or ($Name -eq 'atuin' -and $script:AtuinAvailable)) {
+    if ($Name -eq 'sk' -or ($Name -eq 'atuin' -and $script:AtuinAvailable)) {
         [pscustomobject]@{ Name = $Name }
     }
 }
@@ -89,35 +89,37 @@ try {
         $global:LASTEXITCODE = 0
         return (Join-Path $HOME 'redirected/WindowsPowerShell/profile.ps1')
     }
-    function Invoke-Msys {
-        param([string] $MsysRoot, [string] $Command, [string[]] $Arguments)
+    function Invoke-DotfilesNu {
+        param([string] $MsysRoot, [hashtable] $Variables, [string[]] $Arguments)
         $script:DeployArguments = $Arguments
-        $script:CapturedInit = if ($Arguments[5] -ne '-') { Get-Content -LiteralPath $Arguments[5] -Raw } else { '' }
+        $script:DeployVariables = $Variables
+        $script:CapturedInit = if ($Variables.DOTFILES_NU_INIT_FILE) { Get-Content -LiteralPath $Variables.DOTFILES_NU_INIT_FILE -Raw } else { '' }
     }
+    $script:AtuinAvailable = $false
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
-    Assert-True ($script:DeployArguments[4] -eq '-' -and $script:NuCalls.Count -eq 0) 'Missing Nu must skip only its integration'
-    $script:NuAvailable = $true
+    Assert-True ($script:DeployVariables.DOTFILES_SKIP_NU -eq '1' -and $script:NuCalls.Count -eq 0) 'Missing Atuin must skip only its integration'
+    $script:AtuinAvailable = $true
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
     Assert-True ($script:CapturedInit -match 'synthetic Nu integration' -and $script:CapturedInit -match 'ATUIN_CONFIG_DIR') 'Generate integration with an explicit config-dir fallback'
     Assert-True ($script:DeployArguments[-1] -eq '--dry-run') 'Preview must be the default'
     Assert-True (-not (Test-Path -LiteralPath $script:Autoload)) 'Preview must never create active autoload paths'
-    Assert-True (-not (Test-Path -LiteralPath $script:DeployArguments[5])) 'Temporary input must be cleaned'
+    Assert-True (-not (Test-Path -LiteralPath $script:DeployVariables.DOTFILES_NU_INIT_FILE)) 'Temporary input must be cleaned'
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install -Apply
     Assert-True ($script:DeployArguments[-1] -eq '--apply') 'Explicit apply must reach the shared engine'
     Assert-True ((Get-Content -LiteralPath $Config -Raw).Trim() -eq '# synthetic existing user configuration') 'Do not replace Nu config.nu'
 
     $script:NuExit = 1
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
-    Assert-True ($script:DeployArguments[4] -eq '-') 'Failed Nu query must skip autoload'
+    Assert-True ($script:DeployVariables.DOTFILES_SKIP_NU -eq '1') 'Failed Nu query must skip autoload'
     $script:NuExit = 0
     $script:AtuinExit = 1
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
-    Assert-True ($script:DeployArguments[4] -eq '-') 'Failed Atuin init must skip autoload'
+    Assert-True ($script:DeployVariables.DOTFILES_SKIP_NU -eq '1') 'Failed Atuin init must skip autoload'
     $script:AtuinExit = 0
 
     $CallCount = $script:AtuinCalls.Count
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action uninstall -Apply
-    Assert-True ($script:AtuinCalls.Count -eq $CallCount -and $script:DeployArguments[5] -eq '-') 'Uninstall must not regenerate integration or call Atuin'
+    Assert-True ($script:AtuinCalls.Count -eq $CallCount -and -not $script:DeployVariables.DOTFILES_NU_INIT_FILE) 'Uninstall must not regenerate integration or call Atuin'
 
     $Bootstrap = Get-Content -LiteralPath (Join-Path $Repository 'bootstrap.ps1') -Raw
     Assert-True ($Bootstrap -match 'Invoke-DotfilesDeployment' -and $Bootstrap -notmatch 'Install-AtuinNushellIntegration') 'Bootstrap must use shared deployment, not a second integration writer'

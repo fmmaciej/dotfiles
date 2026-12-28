@@ -1,5 +1,4 @@
 """Portable package, documentation and ignore contracts."""
-import importlib.util
 import os
 from pathlib import Path
 import re
@@ -7,15 +6,14 @@ import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location('deploy', ROOT / 'scripts/dotfiles/core/deploy.py')
-deploy = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(deploy)
 
 
 class LayoutTests(unittest.TestCase):
     def test_profiles_have_valid_packages_and_platform_bases(self):
         for profile in ('linux', 'mac', 'wsl', 'windows'):
-            packages = deploy.profile_packages(profile)
+            packages = subprocess.check_output(['nu', '-n', '--no-history', '-c',
+                f'use scripts/dotfiles/core/profiles.nu *; profile-packages {profile} | str join (char nl)'],
+                cwd=ROOT, text=True).splitlines()
             self.assertIn('vim', packages)
             self.assertIn('opencode', packages)
             self.assertNotIn('scripts', packages)

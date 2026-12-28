@@ -53,7 +53,7 @@ class LinuxBootstrapTests(unittest.TestCase):
         (self.root / 'bash').symlink_to(shutil.which('bash'))
         self.env['PATH'] = str(self.root)
         output = self.bootstrap('--apply', success=False)
-        for program in ('git', 'stow', 'python3'):
+        for program in ('git', 'stow', 'nu'):
             self.assertRegex(output, rf'\[MISSING\] +{program}\b')
         self.assertEqual(list(self.home.iterdir()), [])
 
@@ -81,8 +81,6 @@ class LinuxBootstrapTests(unittest.TestCase):
 
         git('init', '-q', '--template=', '-b', 'dotfiles-next')
         shutil.copytree(ROOT / 'scripts', self.origin / 'scripts')
-        # A Bash-only fixture exercises real Stow without needing the TOML writer or PyPI.
-        (self.origin / 'scripts/dotfiles/core/requirements-render.txt').write_text('--no-index\n')
         (self.origin / 'profiles').mkdir()
         (self.origin / 'profiles' / profile).write_text('bash\n')
         package = self.origin / 'packages/bash'
@@ -107,7 +105,7 @@ class LinuxBootstrapTests(unittest.TestCase):
         self.assertEqual(bash_profile.read_text(), '# my profile\n')
         self.assertEqual(rc.read_text(), '# original\n')
         self.assertFalse((self.home / '.inputrc').is_symlink())
-        self.assertTrue((self.repo / '.venv/pyvenv.cfg').is_file())
+        self.assertFalse((self.repo / '.venv').exists())
         rc.rename(self.home / 'saved')
         bash_profile.rename(self.home / 'saved-profile')
         self.origin.rename(self.root / 'offline')

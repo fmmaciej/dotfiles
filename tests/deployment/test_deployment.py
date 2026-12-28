@@ -1,25 +1,19 @@
 """Real GNU Stow in disposable checkouts and HOME directories, not live config."""
 import os
 from pathlib import Path
-import runpy
 import shutil
 import subprocess
-import sys
 import tempfile
 import tomllib
 import unittest
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 class StowDiagnosticTests(unittest.TestCase):
     def test_plan_comparison_rejects_wrong_sources_missing_and_duplicate_operations(self):
-        backend = runpy.run_path(str(ROOT / 'scripts/dotfiles/core/deploy.py'))
-        validate = backend['validate_simulation']
         base = Path(__file__).resolve().parent
-        group = backend['Group'](base / 'package dir', 'example', base / 'active home', (Path('file'),))
-        destination = group.target / 'file'
+        destination = base / 'active home/file'
         normal_link = 'LINK: file => ../package dir/example/file\n'
         footer = 'WARNING: in simulation mode so not modifying filesystem.\n'
         cases = (
@@ -31,12 +25,19 @@ class StowDiagnosticTests(unittest.TestCase):
         )
         for action, state, records, error in cases:
             with self.subTest(action=action, records=records):
-                output = subprocess.CompletedProcess(['stow'], 0, b'', (records + footer).encode())
-                with patch.dict(validate.__globals__, {'stow': lambda *args, **kwargs: output}):
-                    with self.assertRaises(ValueError) as raised:
-                        validate(group, group, {destination: state}, action + '-mac')
-                    self.assertIn(error, str(raised.exception))
-                    self.assertIn(str(destination), str(raised.exception))
+                result = subprocess.run(['nu', '-n', '--no-history', '-c', '''
+                    use scripts/dotfiles/core/stow-plan.nu *
+                    let g = {target: $env.TARGET, dir: ($env.PWD | path join tests deployment 'package dir'), name: example}
+                    try {
+                        let plan = (parse-plan {stdout: '', stderr: $env.LOG} $g.target $g.target)
+                        verify-sources $plan $g $g.target
+                        compare-plan $g $plan [file] [] ($env.OP == install)
+                    } catch {|err| print -e $err.msg; exit 1 }
+                '''], cwd=ROOT, env=os.environ | {'LOG': records + footer, 'TARGET': str(destination.parent),
+                                                  'OP': action}, capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertIn(str(destination), result.stderr)
 
 
 @unittest.skipUnless(shutil.which('stow'), 'GNU Stow required')
@@ -57,7 +58,7 @@ class DeploymentTests(unittest.TestCase):
         init = self.root / 'nu-init.nu'
         init.write_text('# synthetic generated Nu integration\n')
         self.env = os.environ | {
-            'HOME': str(self.home), 'DOTFILES_PYTHON': sys.executable,
+            'HOME': str(self.home),
             'DOTFILES_PWSH_TARGET': str(self.pwsh), 'DOTFILES_WINPS_TARGET': str(self.winps),
             'DOTFILES_NU_AUTOLOAD': str(self.nu), 'DOTFILES_NU_INIT_FILE': str(init),
             'PYTHONDONTWRITEBYTECODE': '1',
@@ -475,9 +476,9 @@ class DeploymentTests(unittest.TestCase):
         self.run_command('install', 'wsl', '--apply')
         self.assertIn(b'new_setting', active.read_bytes())
 
-    def test_uninstall_needs_no_renderer_dependency(self):
+    def test_uninstall_does_not_render_broken_inputs(self):
         self.run_command('install', 'mac', '--apply')
-        (self.repo / 'scripts/dotfiles/core/render-config.py').unlink()
+        (self.repo / 'packages/yazi/.config/yazi/yazi.toml').write_text('invalid = [')
         self.run_command('uninstall', 'mac', '--apply')
         self.assertEqual(self.links(), {})
 
@@ -532,16 +533,7 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(self.links(), {})
         self.assertFalse((self.repo / '.generated').exists())
 
-    def fixture_is_case_insensitive(self, directory):
-        probe = directory / 'case-fixture-probe'
-        probe.touch()
-        try:
-            return (directory / 'CASE-FIXTURE-PROBE').exists()
-        finally:
-            probe.unlink()
-
-    def test_profile_collision_follows_actual_target_case_semantics(self):
-        insensitive = self.fixture_is_case_insensitive(self.home)
+    def test_profile_collision_rejected_on_every_filesystem(self):
         original = self.home / '.editorconfig'
         alternate = self.home / '.EDITORCONFIG'
         source = self.repo / 'packages/extra' / alternate.name
@@ -549,29 +541,32 @@ class DeploymentTests(unittest.TestCase):
         source.write_text('synthetic alternate spelling')
         with (self.repo / 'profiles/mac').open('a') as stream:
             stream.write('extra\n')
-        if insensitive:
-            for mode in ('--dry-run', '--apply'):
-                with self.subTest(mode=mode):
-                    result = self.run_command('install', 'mac', mode, success=False)
-                    self.assertIn(str(original), result.stderr)
-                    self.assertIn(str(alternate), result.stderr)
-                    self.assertEqual(list(self.home.iterdir()), [])
-                    self.assertFalse((self.repo / '.generated').exists())
-        else:
-            preview = self.run_command('install', 'mac')
-            self.assertIn(f'LINK {original} ->', preview.stdout)
-            self.assertIn(f'LINK {alternate} ->', preview.stdout)
-            self.run_command('install', 'mac', '--apply')
-            self.assert_plan_matches_owned_links(preview.stdout, 'LINK')
-            self.run_command('uninstall', 'mac', '--apply')
+        for mode in ('--dry-run', '--apply'):
+            with self.subTest(mode=mode):
+                result = self.run_command('install', 'mac', mode, success=False)
+                self.assertIn(str(original), result.stderr)
+                self.assertIn(str(alternate), result.stderr)
+                self.assertEqual(list(self.home.iterdir()), [])
+                self.assertFalse((self.repo / '.generated').exists())
+
+    def test_ascii_only_applies_to_package_paths(self):
+        self.home = self.root / 'Łódź Test'
+        self.home.mkdir()
+        self.env['HOME'] = str(self.home)
+        (self.repo / 'profiles/mac').write_text('common\n')
+        self.run_command('install', 'mac', '--apply')
+        self.run_command('uninstall', 'mac', '--apply')
+        for name in ('żółty', '...', 'foo\\bar'):
+            path = self.repo / 'packages/common' / name
+            path.touch()
+            self.assertIn('ASCII', self.run_command('install', 'mac', '--apply', success=False).stderr)
             self.assertEqual(self.links(), {})
+            path.unlink()
 
     def test_file_directory_profile_collision_names_both_destinations(self):
         profile = self.repo / 'profiles/mac'
         original = profile.read_text()
-        names = ['.editorconfig']
-        if self.fixture_is_case_insensitive(self.home):
-            names.append('.EDITORCONFIG')
+        names = ['.editorconfig', '.EDITORCONFIG']
         for index, name in enumerate(names):
             package = f'extra{index}'
             relative = Path(name) / 'nested settings'
@@ -590,8 +585,7 @@ class DeploymentTests(unittest.TestCase):
     def test_redirected_windows_targets_collide_before_any_publication(self):
         target = self.root / 'Redirected Profile Data'
         redirects = [target]
-        if self.fixture_is_case_insensitive(self.root):
-            redirects.append(self.root / 'REDIRECTED PROFILE DATA')
+        redirects.append(self.root / 'REDIRECTED PROFILE DATA')
         for redirected in redirects:
             env = self.env | {'DOTFILES_PWSH_TARGET': str(target), 'DOTFILES_WINPS_TARGET': str(redirected)}
             for mode in ('--dry-run', '--apply'):
@@ -605,18 +599,19 @@ class DeploymentTests(unittest.TestCase):
                     self.assertFalse(target.exists())
                     self.assertFalse(self.nu.exists())
 
-    def test_missing_renderer_dependency_is_reported_without_setup(self):
-        result = subprocess.run([sys.executable, '-S', '-B', str(self.repo / 'scripts/dotfiles/core/deploy.py'),
-                                 'install', '--profile', 'mac'], env=self.env, capture_output=True, text=True)
+    def test_missing_nu_is_reported_without_setup(self):
+        shutil.copy(shutil.which('dirname'), self.root / 'dirname')
+        result = subprocess.run([shutil.which('bash'), self.repo / 'scripts/dotfiles.sh',
+                                 'install', '--profile', 'mac'], env=self.env | {'PATH': str(self.root)}, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Missing tomli-w', result.stderr)
+        self.assertIn('Nushell', result.stderr)
         self.assertFalse((self.repo / '.generated').exists())
         self.assertFalse((self.repo / '.venv').exists())
         self.assertEqual(self.links(), {})
 
     def test_direct_command_script_matches_frontend_and_returns_errors(self):
         frontend = self.run_command('install', 'wsl')
-        direct = subprocess.run(['bash', str(self.repo / 'scripts/dotfiles/unix/commands/install.sh'),
+        direct = subprocess.run(['nu', '-n', '--no-history', str(self.repo / 'scripts/dotfiles/core/main.nu'), 'install',
                                  '--profile', 'wsl'], env=self.env, text=True, capture_output=True)
         self.assertEqual(direct.returncode, frontend.returncode)
         self.assertEqual(direct.stdout, frontend.stdout)
