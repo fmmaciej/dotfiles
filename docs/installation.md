@@ -23,7 +23,7 @@ the settings linked into your own HOME.
 `bash bootstrap.sh --print-profile` reports the selected profile. Explicit
 `--profile linux|wsl|mac` takes precedence over existing generated links,
 then WSL detection, Darwin and finally Linux. `--apply` refuses to switch an
-installed profile. The old checkout script `bootstrap-linux.sh` selects Linux.
+installed profile.
 
 Preview checks prerequisites and lists missing programs without downloading
 anything. With the checkout and renderer ready, it also reports conflicts
