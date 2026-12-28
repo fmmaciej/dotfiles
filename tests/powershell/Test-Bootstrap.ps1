@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
 . (Join-Path $Repository 'scripts/dotfiles/windows/bootstrap.ps1')
+. (Join-Path $Repository 'scripts/dotfiles/windows/deploy.ps1')
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -19,9 +20,6 @@ $OriginalThemeBg = $env:THEME_BG
 $OriginalThemeAccent = $env:THEME_ACCENT
 $OriginalPsmuxSession = $env:PSMUX_TARGET_SESSION
 $OriginalLocation = Get-Location
-$script:ScoopCalls = [Collections.Generic.List[string]]::new()
-$script:ScoopPaths = @{}
-$script:ScoopFailure = ''
 $script:GitCalls = [Collections.Generic.List[string]]::new()
 $global:DotfilesTestThemeOptions = @{}
 try {
@@ -33,71 +31,7 @@ try {
     $env:SCOOP = Join-Path $Fixture 'scoop with spaces'
     New-Item -ItemType Directory -Path $HOME, $env:SCOOP | Out-Null
 
-    function global:scoop {
-        $script:ScoopCalls.Add($args -join ' ')
-        $global:LASTEXITCODE = 0
-        if (($args -join ' ') -eq $script:ScoopFailure) {
-            $global:LASTEXITCODE = 1
-            return
-        }
-        if ($args[0] -eq 'prefix') {
-            if ($script:ScoopPaths.ContainsKey($args[1])) { return $script:ScoopPaths[$args[1]] }
-            $global:LASTEXITCODE = 1
-            return
-        }
-        if ($args[0] -eq 'install') {
-            $Directory = Join-Path $env:SCOOP "apps/$($args[1])/synthetic-version"
-            New-Item -ItemType Directory -Path $Directory -Force | Out-Null
-            Set-Content -LiteralPath (Join-Path $Directory 'scoop-manifest.json') -Value '{}'
-            $script:ScoopPaths[$args[1]] = $Directory
-        } elseif ($args[0] -eq 'update') {
-            Assert-True ($script:ScoopPaths.ContainsKey($args[1])) 'Only installed packages should be updated'
-        } elseif ($args[0] -eq 'bucket') {
-            New-Item -ItemType Directory -Path (Join-Path $env:SCOOP 'buckets/extras') -Force | Out-Null
-        } else {
-            throw 'Unexpected Scoop command'
-        }
-    }
-    Ensure-Scoop
-    Ensure-WindowsTools
-    $Installed = @($script:ScoopCalls | Where-Object { $_ -like 'install *' } | ForEach-Object { $_.Substring(8) })
-    foreach ($Name in 'zoxide', 'sd', 'skim') {
-        Assert-True ($Installed -contains $Name) "Missing CLI package: $Name"
-    }
-    Assert-True ($Installed -notcontains 'navi' -and $Installed -notcontains 'fzf') 'Windows cheats must use skim alone'
-    Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'update *' }).Count -eq 0) 'New packages do not need another update'
-    Assert-True (@($script:ScoopCalls | Where-Object { $_ -eq 'bucket add extras' }).Count -eq 1) 'Expected one extras bucket addition'
-    $script:ScoopCalls.Clear()
-    Ensure-WindowsTools
-    $Updated = @($script:ScoopCalls | Where-Object { $_ -like 'update *' } | ForEach-Object { $_.Substring(7) })
-    Assert-True (-not (Compare-Object $Installed $Updated)) 'Rerun must update every previously installed package'
-    Assert-True ($script:ScoopCalls -contains 'update opencode') 'OpenCode must participate in Scoop install/update'
-    Assert-True ($script:ScoopCalls -contains 'update atuin' -and $script:ScoopCalls -contains 'update nu') 'Atuin and optional Nushell must participate in Scoop install/update'
-    Assert-True (@($script:ScoopCalls | Where-Object { $_ -like 'install *' -or $_ -like 'bucket *' }).Count -eq 0) 'Rerun must not reinstall packages or re-add extras'
-
-    # Existing installations need neither a legacy manifest nor a current junction.
-    $MsysPath = Join-Path $Fixture 'existing MSYS2 with spaces'
-    New-Item -ItemType Directory -Path $MsysPath | Out-Null
-    $script:ScoopPaths['msys2'] = $MsysPath
-    $script:ScoopCalls.Clear()
-    Ensure-ScoopPackage msys2
-    Assert-True (($script:ScoopCalls -join '|') -eq 'prefix msys2|update msys2') 'Existing MSYS2 must be updated without checking manifest.json'
-    Assert-True ((Invoke-Scoop -Arguments @('prefix', 'msys2')) -eq $MsysPath) 'Use the installation path returned by Scoop, preserving spaces'
-
-    foreach ($Case in @(
-        @{ Name = 'msys2'; Command = 'update msys2' },
-        @{ Name = 'missing-package'; Command = 'install missing-package' }
-    )) {
-        $script:ScoopFailure = $Case.Command
-        $script:ScoopCalls.Clear()
-        $Rejected = $false
-        try { Ensure-ScoopPackage $Case.Name } catch {
-            $Rejected = $_.Exception.Message -eq "Scoop failed: $($Case.Command)"
-        }
-        Assert-True $Rejected 'Install/update failures must stop bootstrap'
-        Assert-True (($script:ScoopCalls -join '|') -eq "prefix $($Case.Name)|$($Case.Command)") 'A failed update must not fall back to reinstalling'
-    }
-    $script:ScoopFailure = ''
+    function global:scoop { throw 'Scoop must never run during setup' }
 
     $Checkout = Join-Path $Fixture 'checkout with spaces'
     New-Item -ItemType Directory -Path (Join-Path $Checkout '.git') -Force | Out-Null
@@ -114,6 +48,7 @@ try {
         $script:GitCalls.Add($args -join ' ')
         $global:LASTEXITCODE = 0
         if ($args[0] -ne '-C') { throw 'Unexpected mutating Git invocation' }
+        if ($args[2] -eq 'symbolic-ref') { return 'dotfiles-next' }
         if ($args[2] -notin @('rev-parse', 'remote')) { throw 'Unexpected mutating Git command' }
         if ($args[2] -eq 'remote') { return $script:FakeOrigin }
         if ($args[3] -eq 'HEAD') { return $script:FakeHead }
@@ -178,7 +113,7 @@ try {
     }
     function nu { $global:LASTEXITCODE = 0; return (Join-Path $HOME 'Nu Data/vendor/autoload') }
     function atuin { $global:LASTEXITCODE = 0; return '# synthetic Nu init' }
-    Install-DotfilesLinks -Repository $Checkout -MsysRoot 'synthetic'
+    Invoke-DotfilesDeployment -Repository $Checkout -MsysRoot 'synthetic' -Action install -Apply -Summary
     Assert-True ($script:DeployArguments[0] -eq $Checkout -and $script:DeployArguments[1] -eq $HOME) 'Stow paths were changed/split'
     Assert-True ($script:DeployArguments[2] -eq (Split-Path -Parent $PROFILE.CurrentUserAllHosts)) 'PowerShell 7 must use its actual PROFILE directory'
     Assert-True ($script:DeployArguments[3] -eq (Join-Path $HOME 'OneDrive - fixture/Documents/WindowsPowerShell')) 'Windows PowerShell must use its own PROFILE directory, preserving spaces'
@@ -188,7 +123,7 @@ try {
     $script:DeployCommand = $null
     $script:WindowsProfileExit = 1
     $Rejected = $false
-    try { Install-DotfilesLinks -Repository $Checkout -MsysRoot 'synthetic' } catch {
+    try { Invoke-DotfilesDeployment -Repository $Checkout -MsysRoot 'synthetic' -Action install } catch {
         $Rejected = $_.Exception.Message -eq 'Could not determine the Windows PowerShell profile path from $PROFILE.'
     }
     Assert-True ($Rejected -and $null -eq $script:DeployCommand) 'A failed PROFILE query must stop before Stow runs'
@@ -256,25 +191,33 @@ try {
     try { & $Theme } catch { $Rejected = $_.Exception.Message -like '*invalid color*' }
     Assert-True ($Rejected -and $global:DotfilesTestThemeOptions.Count -eq 0) 'Invalid colors must fail before applying any options'
 
-    # The availability checker only resolves names. Checked applications must
-    # never run; git/vim above would reject an invocation here.
+    # Run the standalone report against synthetic commands, not the native host.
+    $Tokens = $null
+    $Errors = $null
+    $Ast = [Management.Automation.Language.Parser]::ParseFile(
+        (Join-Path $Repository 'bootstrap.ps1'), [ref] $Tokens, [ref] $Errors)
+    $Report = $Ast.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and
+        $n.Name -eq 'Show-DotfilesTools'}, $true)
+    . ([scriptblock]::Create($Report.Extent.Text))
     function global:Get-Command {
-        param([string] $Name, [object] $ErrorAction)
-        if ($Name -ne $global:DotfilesTestMissingCommand) { [pscustomobject]@{ Name = $Name } }
+        param([string] $Name, [object] $CommandType, [object] $ErrorAction)
+        if ($Name -in 'pwsh','powershell.exe','git' -and $Name -ne $global:DotfilesTestMissingCommand) {
+            [pscustomobject]@{ Name = $Name }
+        }
     }
-    $global:DotfilesTestMissingCommand = ''
-    $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
-    Assert-True ($LASTEXITCODE -eq 0 -and -not ($Output -match '^MISSING')) 'Complete availability check should pass'
-    $global:DotfilesTestMissingCommand = 'sk'
-    $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
-    Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match '^MISSING  sk ')) 'Missing-command check should fail with code 1'
-    foreach ($Name in @('opencode', 'atuin', 'nu', 'zoxide', 'sd')) {
-        $global:DotfilesTestMissingCommand = $Name
-        $Output = & (Join-Path $Repository 'scripts/dotfiles/windows/check-tools.ps1')
-        Assert-True ($LASTEXITCODE -eq 1 -and ($Output -match "^MISSING  $Name ")) 'Missing native commands must fail the availability-only check'
-    }
-
-    Write-Output 'PASS: mocked Scoop install/update/rerun and failures, checkout guards, dry-run ordering, existing plugins, loader, Yazi wrapper, shared palette and availability-only checker'
+    $Msys = Join-Path $Fixture 'mock MSYS'
+    Assert-True (-not (Show-DotfilesTools $Msys 6>$null)) 'Missing MSYS must block setup'
+    New-Item -ItemType Directory -Path (Join-Path $Msys 'usr/bin') -Force | Out-Null
+    # Use a fixture script in place of the executable for cross-platform testing.
+    $Script = Join-Path $Msys 'usr/bin/bash.ps1'
+    Set-Content -LiteralPath $Script -Value '$global:LASTEXITCODE = 0'
+    . ([scriptblock]::Create($Report.Extent.Text.Replace('bash.exe','bash.ps1')))
+    $Output = @(Show-DotfilesTools $Msys 6>&1)
+    Assert-True ($Output[-1] -eq $true -and ($Output -match 'scoop install .*skim')) 'Missing apps should only suggest installation'
+    Assert-True (($Output -match 'MISSING.*opencode') -and ($Output -match 'MISSING.*nu')) 'Report optional tools'
+    $global:DotfilesTestMissingCommand = 'git'
+    Assert-True (-not (Show-DotfilesTools $Msys 6>$null)) 'Missing Git must block setup'
+    Write-Output 'PASS: checkout guards, deployment, plugins, loader, Yazi, shared palette and standalone report'
 } finally {
     Set-Location -LiteralPath $OriginalLocation.Path
     Set-Variable -Name HOME -Value $OriginalHome -Force

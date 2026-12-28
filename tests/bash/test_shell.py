@@ -163,22 +163,47 @@ EOS''')
         cli = checkout / "scripts/dotfiles.sh"
         cli.parent.mkdir(parents=True)
         cli.write_text('printf "%s\\n" "$@"; exit 23\n')
+        (checkout / 'bootstrap.sh').symlink_to(REPO / 'bootstrap.sh')
+        self.command('uname', 'echo Linux')
         script = 'DOTFILES_REPOSITORY="$HOME/test checkout"; '
-        r = self.bash(script + 'dot check-tools; dot guide; dot install-flyline --apply --archive "my release.tar.gz"')
+        r = self.bash(script + 'dot install-flyline --apply --archive "my release.tar.gz"')
         self.assertEqual(r.returncode, 23, r.stderr)
         self.assertEqual(r.stdout.splitlines(), [
-            "check-tools", "--profile", "linux", "guide", "--profile", "linux",
             "install-flyline", "--profile", "linux", "--apply", "--archive", "my release.tar.gz",
         ])
-        helper = checkout / "packages/bash/.local/bin/wsl-open"
-        helper.parent.mkdir(parents=True)
-        helper.touch()
-        (self.home / ".local/bin").mkdir(parents=True)
-        (self.home / ".local/bin/wsl-open").symlink_to(helper)
-        r = self.bash(script + 'dot check-tools; dot install-flyline')
+        r = self.bash(script + 'dot install-flyline; dot wsl --check-host demo',
+                      extra={'WSL_DISTRO_NAME': 'test'})
         self.assertEqual(r.stdout.splitlines(), [
-            "check-tools", "--profile", "wsl", "install-flyline", "--profile", "wsl",
+            "install-flyline", "--profile", "wsl",
+            "integrate-wsl", "--profile", "wsl", "--check-host", "demo",
         ])
+
+    def test_dot_diagnostics_work_without_python(self):
+        (self.bin / 'bash').symlink_to('/bin/bash')
+        r = self.bash('PATH="$HOME/mocks"; dot check-tools; dot guide',
+                      extra={'WSL_DISTRO_NAME': 'test'})
+        self.assertIn('[MISSING] python3', r.stdout)
+        self.assertIn('dot wsl (preview)', r.stdout)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_update_pulls_before_deploying_and_stops_on_failure(self):
+        checkout = self.home / 'test checkout'
+        (checkout / '.git').mkdir(parents=True)
+        (checkout / 'bootstrap.sh').write_text(
+            'if [[ $1 == --print-profile ]]; then echo wsl; exit; fi\n'
+            'echo "$*" >> "$INIT_LOG"; exit 17\n')
+        self.command('git', '''
+[[ $1 == -C && $2 == "$HOME/test checkout" ]] || exit 99
+if [[ $3 == symbolic-ref ]]; then echo dotfiles-next; exit; fi
+echo "${*:3}" >> "$INIT_LOG"
+exit "$GIT_EXIT"''')
+        script = 'DOTFILES_REPOSITORY="$HOME/test checkout"; dot update'
+        self.assertEqual(self.bash(script + ' --apply').returncode, 2)
+        self.assertFalse((self.home / 'init.log').exists())
+        self.assertEqual(self.bash(script, extra={'GIT_EXIT': '12'}).returncode, 12)
+        self.assertEqual(self.bash(script, extra={'GIT_EXIT': '0'}).returncode, 17)
+        self.assertEqual((self.home / 'init.log').read_text().splitlines(),
+                         ['pull --ff-only', 'pull --ff-only', '--profile wsl --apply'])
 
     def test_remote_dot_keeps_git_aliases(self):
         self.command("git", "printf '%s\\n' \"$@\"")

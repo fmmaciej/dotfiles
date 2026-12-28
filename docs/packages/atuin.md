@@ -74,7 +74,7 @@ before synchronizing work commands.
 
 ## Windows setup and updates
 
-Bootstrap/`dot update` installs or updates native Atuin through Scoop. Start a new
+Install or update native Atuin yourself (e.g. `scoop install atuin`). Start a new
 PowerShell after updating. Nushell receives the generated integration on its next
 launch; see [Nushell](nushell.md).
 

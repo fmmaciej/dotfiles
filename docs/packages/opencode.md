@@ -2,10 +2,10 @@
 
 ## Setup and launch
 
-- Bootstrap installs or updates native OpenCode v2 with Scoop (`main/opencode`).
+- Install OpenCode v2 separately if wanted (Windows example: `scoop install opencode`).
 - Stow links the `opencode` package into `$HOME\.config\opencode`.
-- The macOS, WSL and Windows profiles share `packages/opencode`. The Linux
-  and Linux Remote profiles do not deploy OpenCode.
+- Linux, macOS, WSL and Windows share `packages/opencode`. The portable
+  Linux Remote profile does not deploy it.
 - Existing conflicting CLI preferences are not overwritten. Model settings,
   logins, service data and session databases are not managed by this package.
 - If `XDG_CONFIG_HOME` is set, OpenCode reads configuration there instead; the

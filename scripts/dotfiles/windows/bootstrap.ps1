@@ -1,9 +1,12 @@
 function Ensure-DotfilesCheckout {
-    param([string] $Path, [string] $Revision)
+    param([string] $Path, [string] $Revision, [switch] $Apply)
     if (-not (Test-Path -LiteralPath $Path)) {
+        if (-not $Apply) { throw 'Checkout missing. Use -Apply to clone.' }
         & git clone --branch dotfiles-next https://github.com/fmmaciej/dotfiles.git $Path
         if ($LASTEXITCODE -ne 0) { throw 'Could not clone dotfiles. Any partial checkout has been left untouched.' }
     }
+    $Branch = & git -C $Path symbolic-ref --short -q HEAD
+    if ($LASTEXITCODE -ne 0 -or $Branch -cne 'dotfiles-next') { throw 'Expected branch dotfiles-next. No branch was switched.' }
     $TopLevel = & git -C $Path rev-parse --show-toplevel
     if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath($TopLevel) -ne [IO.Path]::GetFullPath($Path)) {
         throw "Not an ordinary checkout/worktree root: $Path"
@@ -51,12 +54,7 @@ function Assert-NativeSymlinks {
     }
 }
 
-function Install-DotfilesLinks {
-    param([string] $Repository, [string] $MsysRoot)
-    . (Join-Path $Repository 'scripts/dotfiles/windows/deploy.ps1')
-    Invoke-DotfilesDeployment -Repository $Repository -MsysRoot $MsysRoot -Action install -Apply
-}
-
+# Optional, explicitly invoked plugin helpers. Neither runs during setup/update.
 function Install-PsmuxPlugins {
     # Pin the native plugin source. Existing plugin directories are never updated
     # or overlaid by bootstrap; future updates are an explicit PPM action.

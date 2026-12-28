@@ -1,12 +1,13 @@
 # Windows integration for WSL
 
-From your [WSL checkout](installation.md#wsl), as your Linux user:
+From your [configured WSL shell](installation.md#wsl), as your Linux user:
 
 ```sh
-./scripts/dotfiles.sh integrate-wsl --profile wsl
-./scripts/dotfiles.sh integrate-wsl --profile wsl --apply
+dot wsl
+dot wsl --apply
 ```
 
+`dot wsl` calls `./scripts/dotfiles.sh integrate-wsl --profile wsl`.
 The first command previews the links (`--dry-run` is equivalent). Add
 `--config-only` to **both** commands to keep keys separate. Windows interop,
 `powershell.exe` and `wslpath` must be available to discover `%USERPROFILE%`.
@@ -45,11 +46,14 @@ only the matching symlink(s) with `unlink`, without a trailing slash. Stow
 ## Host names
 
 ```sh
-getent hosts your-windows-only-name
+dot wsl --check-host your-windows-only-name
 ```
 
 Use a name present only in `%SystemRoot%\System32\drivers\etc\hosts` and
-compare the returned address. With [WSL 2 DNS tunneling](https://learn.microsoft.com/en-us/windows/wsl/troubleshooting#networking-considerations-with-dns-tunneling),
+compare the returned addresses. This lookup runs without inspecting SSH or
+modifying files. Different address sets or lookup failures return nonzero.
+Matching results confirm that name only, not the underlying DNS mechanism.
+With [WSL 2 DNS tunneling](https://learn.microsoft.com/en-us/windows/wsl/troubleshooting#networking-considerations-with-dns-tunneling),
 Windows applies those entries to DNS queries from Linux. Keep `/etc/hosts`
 local to WSL. The command does not change or verify DNS settings.
 

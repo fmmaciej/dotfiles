@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,18 @@ class WslIntegrationTests(unittest.TestCase):
                                 env=self.env, cwd=self.home, text=True, capture_output=True)
         self.assertEqual(result.returncode == 0, ok, result)
         return result
+
+    def test_lookup_does_not_depend_on_ssh_or_apply_changes(self):
+        exe = self.home.parent / 'powershell.exe'
+        local = sorted({item[4][0] for item in socket.getaddrinfo('localhost', None)})
+        exe.write_text('#!/bin/sh\nprintf "%s\\r\\n" ' + ' '.join(local) + '\n')
+        self.config.chmod(0o666)
+        self.assertIn('sets match', self.command('--check-host', 'localhost').stdout)
+        exe.write_text('#!/bin/sh\necho 192.0.2.1\n')
+        self.assertIn('sets differ', self.command('--check-host', 'localhost', ok=False).stderr)
+        self.command('--check-host', 'localhost', '--apply', ok=False)
+        self.command('--check-host', "bad';exit", ok=False)
+        self.assertEqual(list(self.home.iterdir()), [])
 
     def test_preview_apply_and_repeat_with_windows_path_and_live_changes(self):
         for args in ([], ['--dry-run']):

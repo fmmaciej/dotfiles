@@ -146,6 +146,8 @@ def deployment(profile, packages, home, install):
                 outputs[result_root / base / relative] = load_renderer().render(sources).encode()
             add(result_root, base, home, (relative,))
         elif package == 'nushell':
+            if special and os.environ.get('DOTFILES_SKIP_NU') == '1':
+                continue
             target = absolute(os.environ.get('DOTFILES_NU_AUTOLOAD', ''), 'DOTFILES_NU_AUTOLOAD')
             relative = Path('dotfiles-atuin.nu')
             validate_generated(result_root / 'nushell', (relative,))
@@ -619,8 +621,6 @@ def deploy(args, packages):
     home = absolute(os.environ['HOME'], 'HOME')
     install = args.command == 'install'
     summary = install and args.summary
-    if summary and args.profile != 'linux':
-        raise ValueError('--summary requires the linux profile.')
     conflicts = set() if summary else None
     if args.profile == 'windows' and install:
         for name in ('.psmux.conf', '.psmuxrc'):
@@ -686,7 +686,7 @@ def deploy(args, packages):
 def main():
     if sys.version_info < (3, 11):
         raise ValueError('Python 3.11+ is required.')
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'guide', 'install-flyline', 'integrate-wsl'])
     profiles = ('windows',) if os.environ.get('DOTFILES_WINDOWS_ADAPTER') == 'msys2' else ('linux', 'wsl', 'mac')
     parser.add_argument('--profile', required=True, choices=profiles)
@@ -699,29 +699,29 @@ def main():
     if sys.argv[1:2] == ['install-flyline']:
         parser.add_argument('--archive', type=Path)
     if sys.argv[1:2] == ['integrate-wsl']:
-        parser.allow_abbrev = False
         parser.description = 'Share Windows SSH settings with native WSL OpenSSH. Preview unless --apply.'
         parser.add_argument('--config-only', action='store_true',
                             help='link only config, config.d and known_hosts; keep keys separate')
+        parser.add_argument('--check-host', metavar='NAME', help='compare Windows and WSL name resolution only')
     args = parser.parse_args()
     if args.command == 'integrate-wsl':
         if args.profile != 'wsl':
             raise ValueError('integrate-wsl is only supported for the wsl profile.')
-        from wsl_integration import integrate
+        from wsl_integration import integrate, check_host
+        if args.check_host is not None:
+            if args.apply or args.config_only or args.dry_run:
+                parser.error('--check-host cannot be combined with SSH options.')
+            check_host(args.check_host)
+            return 0
         integrate(absolute(os.environ.get('HOME', ''), 'HOME'), args.apply, args.config_only)
         return 0
     packages = profile_packages(args.profile)
-    if args.command == 'guide':
-        if args.profile != 'linux':
-            raise ValueError('guide is only supported for the linux profile.')
-        return subprocess.call(['bash', str(ROOT / 'bootstrap-linux.sh'), '--guide'])
-    if args.command == 'check-tools':
-        if args.profile == 'windows':
-            programs = ['bash', 'perl', 'stow', 'cygpath', 'python3']
-        elif args.profile == 'linux':
-            return subprocess.call(['bash', str(ROOT / 'bootstrap-linux.sh'), '--check-tools'])
-        else:
-            return subprocess.call(['bash', str(ROOT / f'scripts/dotfiles/unix/lib/check-tools-{args.profile}.sh')])
+    if args.command in ('guide', 'check-tools'):
+        if args.profile != 'windows':
+            return subprocess.call(['bash', str(ROOT / 'bootstrap.sh'), '--profile', args.profile, '--' + args.command])
+        if args.command == 'guide':
+            parser.error('Run dot guide in PowerShell.')
+        programs = ['bash', 'perl', 'stow', 'cygpath', 'python3']
         missing = False
         for program in programs:
             found = shutil.which(program)

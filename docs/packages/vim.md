@@ -12,7 +12,7 @@ vim-plug, storing plugins in `${XDG_DATA_HOME:-$HOME/.local/share}/remote-ssh/vi
 - Entry points: `.vimrc` and `_vimrc`.
 - vim-plug: `$HOME/vimfiles/autoload/plug.vim`.
 - Plugins: `$HOME/vimfiles/plugged`.
-- Bootstrap installs the five configured plugins; it does not update existing ones.
+- Install the five configured plugins with `:PlugInstall` in Vim.
 - CodeDark, Airline, surround, NERDTree and the existing editing settings are kept.
 
 ## Clipboard

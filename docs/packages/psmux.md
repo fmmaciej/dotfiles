@@ -34,7 +34,9 @@ WezTerm passes Shift+PageUp/PageDown through to copy mode.
 ## Plugins
 
 - PPM replaces TPM; psmux-logging replaces tmux-logging.
-- Bootstrap installs both under `$HOME/.psmux/plugins`, from upstream commit
+- To install both manually from the checkout, run
+  `. ./scripts/dotfiles/windows/bootstrap.ps1` then `Install-PsmuxPlugins`.
+  The helper uses `$HOME/.psmux/plugins` and upstream commit
   `3e94beff2159ee2c4dbb4180918930c328ab93c9`.
 - Existing plugin directories are not overwritten. Plugin updates are separate,
   explicit actions.

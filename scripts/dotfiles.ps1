@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('install', 'uninstall', 'check-tools', 'install-flyline', 'help')]
+    [ValidateSet('install', 'uninstall', 'check-tools', 'guide', 'install-flyline', 'help')]
     [string] $Command = 'help',
     [ValidateSet('windows')] [string] $Profile = 'windows',
     [switch] $DryRun,

@@ -37,7 +37,7 @@ by [remote-ssh](https://github.com/fmmaciej/remote-ssh/tree/dotfiles-next).
 | [Atuin](packages/atuin.md) | + | + | + | + | - |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | + | + | + | + | - |
 | [Starship](https://starship.rs/) | + | + | + | + | - |
-| [OpenCode personal UI](packages/opencode.md) | - | - | + | + | + |
+| [OpenCode personal UI](packages/opencode.md) | - | + | + | + | + |
 | [EditorConfig](https://editorconfig.org/) linked in HOME | - | + | + | + | + |
 | [urlview](https://packages.debian.org/sid/misc/urlview) / [rTorrent](https://github.com/rakshasa/rtorrent) | - | - | - | - | + |
 

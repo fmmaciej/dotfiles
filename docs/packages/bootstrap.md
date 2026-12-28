@@ -1,27 +1,55 @@
 # Bootstrap
 
+## Windows quick start
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.ps1 -OutFile bootstrap.ps1
+.\bootstrap.ps1 -CheckTools
+.\bootstrap.ps1
+.\bootstrap.ps1 -Apply
+```
+
+In an existing checkout, skip the download. Use non-admin PowerShell 7
+on Windows x64 with native symlink permission. Install Git, PowerShell 7
+and MSYS2 yourself. Windows PowerShell (`powershell.exe`) locates its own
+profile. For example, if you use Scoop:
+
+```powershell
+scoop install git pwsh msys2
+```
+
+In the MSYS2 shell, update normally and install the deployment tools:
+
+```sh
+pacman -Syu
+pacman -S --needed stow python python-pip
+```
+
+If MSYS2 requests a restart, reopen it and complete the update first.
+Python 3.11+ needs `venv` and `ensurepip`. Bootstrap checks Scoop's standard
+MSYS2 directory and `C:\msys64`. Set `DOTFILES_MSYS_ROOT` for a custom
+location (including `dot update`), or pass `-MsysRoot` for one run.
+
 ## Scripts
 
 - `bootstrap.ps1` obtains helpers and coordinates setup in PowerShell 7.
-- `scripts/dotfiles/windows/tools.ps1` installs tools with Scoop and MSYS2/pacman.
-- `scripts/dotfiles/windows/bootstrap.ps1` prepares the checkout and plugins.
+- `scripts/dotfiles/windows/tools.ps1` runs isolated MSYS2 and prepares the renderer.
+- `scripts/dotfiles/windows/bootstrap.ps1` validates the checkout and host.
 - `scripts/dotfiles/windows/deploy.ps1` queries native destinations and delegates
   configuration deployment to `scripts/dotfiles.sh` and its shared backend.
 
 ## Installation flow
 
-- When launched remotely, downloads the `dotfiles-next` archive directly, without
-  Git or GitHub API calls. A local invocation uses local helpers instead.
+- Default: preview. Only `-Apply` clones and prepares `.venv`. A full Stow
+  preview requires a prepared checkout.
+- Standalone `-Apply` downloads the `dotfiles-next` helper archive directly.
+  A local invocation uses local helpers instead.
 - Reads its commit SHA from the ZIP metadata to check the checkout revision.
-- Installs Scoop, Git and PowerShell 7; re-enters PowerShell 7 when necessary.
-- Installs/updates CompletionPredictor from PowerShell Gallery for the current user.
 - Creates a normal `dotfiles-next` checkout at `$HOME\.dotfiles`.
 - Checks profile destinations, competing psmux configs and native symlink permissions.
-- Explicitly prepares MSYS2 Python and `.venv` renderer dependencies.
+- Installs the renderer dependencies in the checkout's `.venv`.
 - Validates `profiles/windows` and simulates all Stow groups before applying links.
-- Generates Atuin's native Nushell autoload integration, without replacing Nu's
-  configuration or changing the default shell.
-- Installs [psmux plugins](psmux.md#plugins) and [Vim plugins](vim.md).
+- Generates Atuin's [Nushell integration](nushell.md) when both tools are available.
 
 The archive and checkout revisions must match. A branch moving during download
 stops setup rather than resetting the checkout. Existing checkouts keep their
@@ -32,8 +60,8 @@ Lookalike hosts, other repositories and URL suffixes are rejected.
 To use an existing prepared checkout, run its local
 `bootstrap.ps1 -RepositoryPath <checkout>`.
 
-File conflicts stop linking; files are not adopted or overwritten. Installed
-tools and a new checkout can remain after a later conflict. Resolve it and rerun.
+File conflicts stop linking; files are not adopted or overwritten. The new
+checkout and renderer can remain after a later conflict. Resolve it and rerun.
 No checkpoint files or automatic elevation are involved.
 
 ## Packages
@@ -58,26 +86,17 @@ No checkpoint files or automatic elevation are involved.
 Packages live under `packages/`. Yazi and Atuin inputs are composed into
 `.generated/windows/` before Stow links them; inputs are not linked directly.
 
-## Tools and MSYS2 updates
+## Optional installations
 
-- Scoop main: Git, pwsh, MSYS2, Vim, Starship, Yazi, eza, skim, fd, bat, sd, zoxide,
-  ripgrep, ffmpeg, 7zip, jq, poppler, psmux, OpenCode v2, Atuin and Nushell (`nu`).
-- Scoop extras: WezTerm.
-- Missing Scoop packages are installed; existing packages are updated. Already
-  current packages need no action and setup continues.
-- CompletionPredictor uses PowerShell 7's PSResourceGet with `CurrentUser` scope,
-  not Scoop. Repository trust is accepted for this operation only; no permanent
-  repository-policy change or administrator shell is required.
-- If Stow is absent, MSYS2 performs full `pacman -Syu` updates before installing
-  it. A core update may require rerunning bootstrap after the shell exits.
-- Do not continue after a failed update or use `pacman -Sy` as a partial-upgrade
-  shortcut. Scoop base upgrades and pacman updates are separate operations.
-- Already installed Vim/psmux plugins are not updated or overwritten by bootstrap.
-- Atuin and Nushell are updated through Scoop. Deployment refreshes the generated
-  `.generated/windows/nushell/dotfiles-atuin.nu` and links it into Nu's autoload.
-  Existing Nu configuration, other autoload files and history remain untouched;
-  any ordinary file or foreign symlink at that active path stops installation,
-  including a generated ordinary file from the previous layout.
+```powershell
+dot check-tools
+dot guide
+```
+
+Install the applications you use. The report suggests Scoop commands;
+bootstrap never runs them. [CompletionPredictor](powershell.md),
+[psmux plugins](psmux.md#plugins) and [Vim plugins](vim.md) are manual.
+Use `dot update` for the checkout and configuration only.
 
 ## Profile destinations
 
@@ -99,25 +118,8 @@ From PowerShell:
 ./scripts/dotfiles.ps1 check-tools -Profile windows
 ```
 
-From MSYS2:
-
-```bash
-bash scripts/dotfiles.sh check-tools --profile windows
-```
-
-Both only look up commands, print `OK` / `MISSING`, and return `0` / `1`.
-They do not execute applications, test configuration or install tools.
-The MSYS2 command checks MSYS2 utilities only; use PowerShell for native tools.
-
-## Remote entry point (after publication)
-
-```powershell
-irm https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.ps1 | iex
-```
-
-Until `dotfiles-next` is published, run `bootstrap.ps1` from the local checkout
-with `-RepositoryPath` pointing to that same checkout. Bootstrap performs real
-tool setup; configuration-only preview/apply/uninstall use `scripts/dotfiles.ps1`.
+Missing required tools return a failure. Missing applications and optional
+tools are informational. Use `.\bootstrap.ps1 -Guide` for setup tips.
 
 ## References
 

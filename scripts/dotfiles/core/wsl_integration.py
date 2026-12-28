@@ -1,13 +1,47 @@
 """Opt-in links from a WSL home to Windows OpenSSH, outside Stow."""
+from ipaddress import ip_address
 import os
 from pathlib import Path, PureWindowsPath
+import re
+import shutil
+import socket
 import stat
 import subprocess
 
 
-def windows_home():
-    if not os.environ.get('WSL_DISTRO_NAME') and 'microsoft' not in os.uname().release.lower():
+def require_wsl():
+    if not (os.environ.get('WSL_DISTRO_NAME') or os.environ.get('WSL_INTEROP')
+            or 'microsoft' in os.uname().release.lower()):
         raise ValueError('Run integrate-wsl inside WSL with Windows interop enabled.')
+
+
+def check_host(name):
+    """Compare actual lookups without opening either SSH tree or changing DNS."""
+    require_wsl()
+    if len(name) > 254 or not all(re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?', label)
+                                  for label in name.removesuffix('.').split('.')):
+        raise ValueError('Expected a DNS host name.')
+    result = subprocess.run([
+        'powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+        "$ErrorActionPreference='Stop'; "
+        f"[Net.Dns]::GetHostAddresses('{name}') | ForEach-Object {{ $_.IPAddressToString }}",
+    ], capture_output=True, text=True, errors='replace')
+    windows = {str(ip_address(line.strip())) for line in result.stdout.splitlines()
+               if line.strip()} if not result.returncode else set()
+    try:
+        linux = {str(ip_address(info[4][0])) for info in socket.getaddrinfo(name, None)}
+    except socket.gaierror:
+        linux = set()
+    for label, addresses in [('Windows', windows), ('WSL', linux)]:
+        print(f'{label}: {", ".join(sorted(addresses)) or "lookup failed"}')
+    if not windows or not linux:
+        raise ValueError('Lookup failed. Check Windows interop and WSL 2 DNS tunneling (docs/wsl.md).')
+    if windows != linux:
+        raise ValueError('Address sets differ. Review local hosts and DNS settings (docs/wsl.md).')
+    print('[OK] Address sets match.')
+
+
+def windows_home():
     profile = subprocess.check_output([
         'powershell.exe', '-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
         '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); '
@@ -93,12 +127,21 @@ def ssh_links(source, target, config_only):
 
 
 def integrate(home, apply, config_only):
+    require_wsl()
+    print('Windows integration:')
+    if 'wsl2' in os.uname().release.lower():
+        print('  [OK]      WSL 2')
+    for tool in ('powershell.exe', 'wslpath', 'explorer.exe', 'clip.exe', 'git-credential-manager.exe'):
+        print(f'  {"[OK]" if shutil.which(tool) else "[MISSING]":9} {tool}')
+    print('  [INFO]    DNS not tested. Use dot wsl --check-host NAME.')
+    if not shutil.which('powershell.exe') or not shutil.which('wslpath'):
+        raise ValueError('Windows SSH sharing requires powershell.exe and wslpath. Check Windows interop.')
     windows = windows_home()
     home = home.resolve(strict=True)
     if home.is_relative_to(windows) or windows.is_relative_to(home / '.ssh'):
         raise ValueError('Use a separate Linux HOME inside WSL.')
     check_path(home, directory=True)
-    print('Hosts: use Windows DNS tunneling on WSL 2; /etc/hosts is left to WSL.')
+    print('  [OK]      Windows interop\n\nSSH:')
     source, target = windows / '.ssh', home / '.ssh'
     if not source.is_dir():
         raise ValueError('Missing Windows .ssh directory. Set up Windows OpenSSH first.')
@@ -106,12 +149,12 @@ def integrate(home, apply, config_only):
     pending = {}
     for link, path in links.items():
         if link.is_symlink() and link.exists() and link.samefile(path):
-            print(f'OK    {link} -> {path}')
+            print(f'  [OK]      {link} -> {path}')
         elif os.path.lexists(link):
             raise ValueError(f'Conflict: {link} already exists. Review it before sharing SSH settings.')
         else:
             pending[link] = path
-            print(f'LINK  {link} -> {path}')
+            print(f'  [LINK]    {link} -> {path}')
     if not apply:
         print('Preview only. Use --apply to create missing links.')
     elif target in pending:

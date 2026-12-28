@@ -29,6 +29,7 @@ $script:BootstrapArguments = @()
 $script:MockBootstrapExit = 0
 $script:UpdateEvents = [Collections.Generic.List[string]]::new()
 function global:git {
+    if ($args[2] -eq 'symbolic-ref') { $global:LASTEXITCODE = 0; return 'dotfiles-next' }
     $script:UpdateEvents.Add('git')
     $script:GitArguments = @($args)
     $global:LASTEXITCODE = $script:MockGitExit
@@ -45,7 +46,7 @@ function Test-DotUpdate {
     dot update
     Assert-True (($script:UpdateEvents -join ',') -eq 'git,bootstrap') 'dot update must pull before running bootstrap'
     Assert-True (($script:GitArguments -join '|') -eq "-C|$Repo|pull|--ff-only") 'dot update must fast-forward its own checkout'
-    Assert-True ($script:BootstrapArguments.Count -eq 8) 'dot update changed the bootstrap argument count'
+    Assert-True ($script:BootstrapArguments.Count -eq 9 -and $script:BootstrapArguments[8] -eq '-Apply') 'dot update must deploy after pulling'
     Assert-True (($script:BootstrapArguments[0..4] -join '|') -eq '-NoLogo|-NoProfile|-ExecutionPolicy|Bypass|-File') 'Bootstrap must run in a clean PowerShell process'
     Assert-True ($script:BootstrapArguments[5] -eq (Join-Path $Repo 'bootstrap.ps1')) 'dot update chose the wrong bootstrap'
     Assert-True ($script:BootstrapArguments[6] -eq '-RepositoryPath' -and $script:BootstrapArguments[7] -eq $Repo) 'dot update must pass its checkout explicitly, preserving spaces'
@@ -68,6 +69,10 @@ function Test-DotUpdate {
     $Rejected = $false
     try { dot update --unexpected } catch { $Rejected = $_.Exception.Message -eq 'Usage: dot update' }
     Assert-True ($Rejected -and $script:UpdateEvents.Count -eq 0) 'Unsupported update arguments must not be silently ignored or execute commands'
+    dot check-tools
+    Assert-True ($script:BootstrapArguments[-1] -eq '-CheckTools') 'Missing check-tools route'
+    dot guide
+    Assert-True ($script:BootstrapArguments[-1] -eq '-Guide' -and ($script:UpdateEvents -join ',') -eq 'bootstrap,bootstrap') 'Diagnostics must not pull or deploy'
 }
 
 try {

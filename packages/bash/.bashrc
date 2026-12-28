@@ -12,20 +12,7 @@ else
   _dotfiles_bash_source="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
   DOTFILES_REPOSITORY="$(cd -- "$(dirname -- "$_dotfiles_bash_source")/../.." && pwd)" || return 1
   unset _dotfiles_bash_source
-  dot() {
-    case ${1:-} in
-      check-tools|guide|install-flyline)
-        local action=$1 profile=linux
-        shift
-        # Only the WSL profile links this helper from the shared Bash package.
-        if [[ $HOME/.local/bin/wsl-open -ef $DOTFILES_REPOSITORY/packages/bash/.local/bin/wsl-open ]]; then
-          profile=wsl
-        fi
-        command bash "$DOTFILES_REPOSITORY/scripts/dotfiles.sh" "$action" --profile "$profile" "$@"
-        ;;
-      *) command git -C "$DOTFILES_REPOSITORY" "$@" ;;
-    esac
-  }
+  source "$DOTFILES_REPOSITORY/scripts/dotfiles/unix/lib/dot.sh" || return 1
   export EDITOR="${EDITOR:-vim}"
   export VISUAL="${VISUAL:-$EDITOR}"
   export PAGER="${PAGER:-less}"

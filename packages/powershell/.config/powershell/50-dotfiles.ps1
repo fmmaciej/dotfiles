@@ -27,11 +27,21 @@ if (-not $DotfilesRepositoryCandidate -or
 $global:DotfilesRepository = $DotfilesRepositoryCandidate
 
 function global:dot {
-    if ($args.Count -gt 0 -and $args[0] -eq 'update') {
-        if ($args.Count -ne 1) { throw 'Usage: dot update' }
-        & git -C $global:DotfilesRepository pull --ff-only
-        if ($LASTEXITCODE -ne 0) { return }
-        & pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $global:DotfilesRepository 'bootstrap.ps1') -RepositoryPath $global:DotfilesRepository
+    if ($args.Count -gt 0 -and $args[0] -in 'update','check-tools','guide') {
+        if ($args.Count -ne 1) { throw "Usage: dot $($args[0])" }
+        $Mode = switch ($args[0]) {
+            'check-tools' { '-CheckTools' }
+            'guide' { '-Guide' }
+            'update' { '-Apply' }
+        }
+        if ($Mode -eq '-Apply') {
+            $Branch = & git -C $global:DotfilesRepository symbolic-ref --short -q HEAD
+            if ($LASTEXITCODE -ne 0) { return }
+            if ($Branch -cne 'dotfiles-next') { throw 'Expected branch dotfiles-next.' }
+            & git -C $global:DotfilesRepository pull --ff-only
+            if ($LASTEXITCODE -ne 0) { return }
+        }
+        & pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $global:DotfilesRepository 'bootstrap.ps1') -RepositoryPath $global:DotfilesRepository $Mode
         return
     }
     & git -C $global:DotfilesRepository @args

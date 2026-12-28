@@ -144,8 +144,8 @@ class DeploymentTests(unittest.TestCase):
                     self.assertEqual(atuin_theme.read_bytes(),
                                      (self.repo / 'packages/atuin/.config/atuin/themes/dotfiles.toml').read_bytes())
                 opencode = self.home / '.config/opencode/plugins/personal-ui/vendor/LICENSE'
-                self.assertEqual(opencode.is_symlink(), profile != 'linux')
-                self.assertEqual((preferences.parent / 'themes/dotfiles.json').is_symlink(), profile != 'linux')
+                self.assertTrue(opencode.is_symlink())
+                self.assertTrue((preferences.parent / 'themes/dotfiles.json').is_symlink())
                 self.assertEqual((self.home / '.local/bin/wsl-open').is_symlink(), profile == 'wsl')
                 self.assertFalse((self.home / '.tmux/remote-colors.tmux').is_symlink())
                 self.assertEqual((self.home / '.config/skim/dotfiles.colors').is_symlink(), profile != 'mac')
@@ -193,6 +193,14 @@ class DeploymentTests(unittest.TestCase):
                     self.assertTrue((self.repo / '.generated' / profile / group / '.config/dotfiles' / name).is_file())
                 self.assertEqual(runtime.read_text(), 'synthetic history, never imported')
                 self.assertEqual(preferences.read_text(), 'synthetic server settings')
+
+    def test_windows_without_nu_or_atuin_still_links_configuration(self):
+        env = self.env | {'DOTFILES_SKIP_NU': '1'}
+        del env['DOTFILES_NU_AUTOLOAD'], env['DOTFILES_NU_INIT_FILE']
+        self.run_command('install', 'windows', '--apply', '--summary', env=env)
+        self.assertFalse(self.nu.exists())
+        self.assertTrue((self.home / '.config/atuin/config.toml').is_symlink())
+        self.assertTrue((self.pwsh / 'profile.ps1').is_symlink())
 
     def test_linux_upgrade_keeps_installed_links(self):
         profile = self.repo / 'profiles/linux'

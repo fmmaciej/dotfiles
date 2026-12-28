@@ -26,18 +26,18 @@ session after changing selected packages, the editor, prompt or history backend.
 
 ```bash
 dot status
-dot pull --ff-only
+dot update                   # fast-forward and redeploy settings
 dot check-tools
-dot guide                    # Linux setup tips
+dot guide                    # setup tips
 dot install-flyline          # preview only
 dot install-flyline --apply  # optional Vim-style Bash editor
 ```
 
-Run these from any directory. Local Bash routes `check-tools`, `guide` and
-`install-flyline` to the checkout's CLI. WSL supports `check-tools` and
-`install-flyline`; `guide` requires the Linux profile. Other arguments go
-to Git in that checkout. In a `linux-remote` session `dot` is Git-only.
-After pulling new shell definitions, run `rc` to load them.
+Run these from any directory. `update`, `check-tools` and `guide` work in
+local Bash, Zsh and PowerShell. Flyline is for Linux and WSL. Inside WSL,
+`dot wsl` previews [Windows integration](wsl.md). Other arguments go to
+Git in the owning checkout. In `linux-remote`, `dot` is Git-only.
+After pulling new shell definitions, open a fresh shell.
 
 ## Navigation and files
 

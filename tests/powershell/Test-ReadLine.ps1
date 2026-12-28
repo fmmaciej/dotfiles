@@ -1,7 +1,6 @@
-# Mocked module installation and interactive setup; no Gallery, profiles or history.
+# Mocked interactive setup; no Gallery, profiles or history.
 $ErrorActionPreference = 'Stop'
 $Repository = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path $Repository 'scripts/dotfiles/windows/tools.ps1')
 
 function Assert-True {
     param([bool] $Condition, [string] $Message)
@@ -9,11 +8,9 @@ function Assert-True {
 }
 
 $script:AvailableModules = @{ PSReadLine = $true; CompletionPredictor = $false }
-$script:GalleryCalls = [Collections.Generic.List[object]]::new()
 $script:Imports = [Collections.Generic.List[string]]::new()
 $script:KeyHandlers = @{}
 $script:PredictionOptions = $null
-$script:GalleryFails = $false
 $script:SkimAvailable = $true
 
 function Get-Module {
@@ -21,20 +18,8 @@ function Get-Module {
     if ($script:AvailableModules[$Name]) { [pscustomobject]@{ Name = $Name } }
 }
 
-function Install-PSResource {
-    [CmdletBinding()]
-    param([string] $Name, [string] $Repository, [string] $Scope, [switch] $TrustRepository, [switch] $Quiet)
-    $script:GalleryCalls.Add([pscustomobject]@{ Action = 'install'; Parameters = @{} + $PSBoundParameters })
-    if ($script:GalleryFails) { throw 'synthetic Gallery failure' }
-    $script:AvailableModules[$Name] = $true
-}
-
-function Update-PSResource {
-    [CmdletBinding()]
-    param([string] $Name, [string] $Repository, [string] $Scope, [switch] $TrustRepository, [switch] $Quiet)
-    $script:GalleryCalls.Add([pscustomobject]@{ Action = 'update'; Parameters = @{} + $PSBoundParameters })
-    if ($script:GalleryFails) { throw 'synthetic Gallery failure' }
-}
+function Install-PSResource { throw 'Unexpected installation' }
+function Update-PSResource { throw 'Unexpected update' }
 
 function Import-Module {
     param([string] $Name)
@@ -59,27 +44,7 @@ function Get-Command {
     if ($Name -eq 'sk' -and $script:SkimAvailable) { [pscustomobject]@{ Name = $Name } }
 }
 
-Ensure-CompletionPredictor
-Assert-True ($script:GalleryCalls[0].Action -eq 'install') 'Missing predictor must be installed'
-Ensure-CompletionPredictor
-Ensure-CompletionPredictor
-Assert-True (($script:GalleryCalls.Action -join ',') -eq 'install,update,update') 'Installed/current modules must use the updater, not reinstall'
-foreach ($Call in $script:GalleryCalls) {
-    Assert-True ($Call.Parameters.Name -eq 'CompletionPredictor' -and $Call.Parameters.Repository -eq 'PSGallery') 'Only the requested Gallery module may be installed/updated'
-    Assert-True ($Call.Parameters.Scope -eq 'CurrentUser' -and $Call.Parameters.TrustRepository) 'Use current-user scope and per-operation trust'
-    Assert-True ($Call.Parameters.Quiet -and $Call.Parameters.ErrorAction -eq 'Stop') 'Gallery failures must not be ignored'
-}
-
-$script:GalleryFails = $true
-foreach ($Installed in @($false, $true)) {
-    $script:AvailableModules.CompletionPredictor = $Installed
-    $Rejected = $false
-    try { Ensure-CompletionPredictor } catch { $Rejected = $_.Exception.Message -eq 'synthetic Gallery failure' }
-    Assert-True $Rejected 'Install/update errors must stop bootstrap'
-}
-$script:GalleryFails = $false
 $script:AvailableModules.CompletionPredictor = $true
-$GalleryCallCount = $script:GalleryCalls.Count
 
 $ReadLine = Join-Path $Repository 'packages/powershell/.config/powershell/15-readline.ps1'
 $Skim = Join-Path $Repository 'packages/powershell/.config/powershell/20-skim.ps1'
@@ -117,8 +82,4 @@ $script:KeyHandlers.Clear()
 $script:PredictionOptions = $null
 . $ReadLine
 Assert-True ($script:Imports.Count -eq 0 -and $script:KeyHandlers.Count -eq 0 -and $null -eq $script:PredictionOptions) 'Missing PSReadLine should leave the shell usable'
-Assert-True ($script:GalleryCalls.Count -eq $GalleryCallCount) 'Profile startup must never install/update modules'
-
-$Bootstrap = Get-Content -LiteralPath (Join-Path $Repository 'bootstrap.ps1') -Raw
-Assert-True ($Bootstrap.IndexOf('Ensure-CompletionPredictor') -gt $Bootstrap.IndexOf('if ($PSVersionTable.PSVersion.Major -lt 7)')) 'Install the predictor only after PowerShell 7 re-entry'
-Write-Output 'PASS: predictor install/update/failure, list/history options, Tab menu, skim shortcuts, missing modules, and no startup installation'
+Write-Output 'PASS: list/history options, Tab menu, skim shortcuts, missing modules, and no startup installation'

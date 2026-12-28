@@ -31,7 +31,7 @@ points `YAZI_CONFIG_HOME` at the selected package in the checkout.
 
 - The built-in fuzzy jump (`z`) requires fzf; the zoxide jump (`Z`) requires
   zoxide. Installing skim does not supply these dependencies.
-- Bootstrap installs ffmpeg, 7zip, jq and poppler for video, archive, JSON and PDF
+- Optionally install ffmpeg, 7zip, jq and poppler for video, archive, JSON and PDF
   previews, plus ripgrep for text search.
 - Image-preview passthrough inside psmux still needs native Windows verification.
 

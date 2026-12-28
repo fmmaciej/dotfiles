@@ -8,17 +8,22 @@ logged in to a server and only want the settings for one session, use
 
 ```sh
 # On a new machine, download the script into an empty working directory.
-curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux.sh
-bash bootstrap-linux.sh
-bash bootstrap-linux.sh --apply
+curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.sh
+bash bootstrap.sh
+bash bootstrap.sh --apply
 exec bash -l
 ```
 
 In an existing `dotfiles-next` checkout, skip `curl` and run the included
-`bootstrap-linux.sh`. The standalone download uses `~/.dotfiles` and clones
+`bootstrap.sh`. The standalone download uses `~/.dotfiles` and clones
 the branch if that path is absent. Neither form pulls updates or switches
 branches. A connection over SSH is fine: choose this profile when you want
 the settings linked into your own HOME.
+
+`bash bootstrap.sh --print-profile` reports the selected profile. Explicit
+`--profile linux|wsl|mac` takes precedence over existing generated links,
+then WSL detection, Darwin and finally Linux. `--apply` refuses to switch an
+installed profile. The old checkout script `bootstrap-linux.sh` selects Linux.
 
 Preview checks prerequisites and lists missing programs without downloading
 anything. With the checkout and renderer ready, it also reports conflicts
@@ -59,7 +64,7 @@ sudo xbps-install -S bash git stow python3 python3-pip
 ### Linux applications
 
 ```sh
-bash bootstrap-linux.sh --check-tools
+bash bootstrap.sh --check-tools
 # Or, from the checkout:
 ./scripts/dotfiles.sh check-tools --profile linux
 ./scripts/dotfiles.sh guide --profile linux
@@ -146,18 +151,18 @@ and Void package examples have not been verified end to end.
 ## Native Windows
 
 Use Windows x64 with native symlink permissions (e.g. Developer Mode).
-Run the non-admin bootstrap from a local checkout in PowerShell:
+From a local checkout in non-admin PowerShell 7:
 
 ```powershell
-& 'C:\path\to\dotfiles-next\bootstrap.ps1' -RepositoryPath 'C:\path\to\dotfiles-next'
+.\bootstrap.ps1 -CheckTools
+.\bootstrap.ps1
+.\bootstrap.ps1 -Apply
+.\bootstrap.ps1 -Guide
 ```
 
-For a fresh clone of the published branch, use the same `git clone` command
-as for Linux and run `& "$HOME/.dotfiles/bootstrap.ps1" -RepositoryPath "$HOME/.dotfiles"`.
-Bootstrap prepares Scoop tools, PowerShell 7, MSYS2/Stow/Python, the renderer,
-configuration links, Nu's Atuin autoload, psmux and Vim plugins. It validates
-existing checkouts without pulling or resetting them. Open WezTerm afterward.
-See [Windows bootstrap](packages/bootstrap.md) for the download-only entry point.
+See [Windows bootstrap](packages/bootstrap.md) for prerequisites, optional
+Scoop commands and standalone download. Only `-Apply` prepares the renderer
+and links settings. Install applications and plugins yourself.
 
 For configuration only, run these from the checkout:
 
@@ -171,24 +176,20 @@ For configuration only, run these from the checkout:
 
 Work **inside WSL** in its own Linux HOME, with a separate checkout.
 Any terminal works; neither WezTerm nor WSLg is required.
-Install Git, GNU Stow, Python 3.11+ with venv/pip,
-Bash 5.3, `bash-completion`, Starship, [Atuin 18.18+](packages/atuin.md),
-fd, sd, skim (`sk`), ripgrep, bat, zoxide, Navi, Yazi, GNU tmux, Vim,
-OpenCode and curl using your distribution or upstream installers.
-Use Linux binaries inside WSL; the tested pair is Navi 2.23.0 and skim 5.9.0.
-[Prepare the renderer](#prepare-the-renderer).
+Use the [Linux prerequisites](#linux-prerequisites) and the same `bootstrap.sh`
+download. WSL is detected automatically. To select it explicitly:
 
 ```sh
-./scripts/dotfiles.sh check-tools --profile wsl
-./scripts/dotfiles.sh install-flyline --profile wsl --dry-run
-./scripts/dotfiles.sh install-flyline --profile wsl --apply
-./scripts/dotfiles.sh install --profile wsl --dry-run
-./scripts/dotfiles.sh install --profile wsl --apply
+bash bootstrap.sh --profile wsl
+bash bootstrap.sh --profile wsl --apply
 exec bash -l
+dot check-tools
+dot guide
 ```
 
-The two `install-flyline` commands are optional. See [Flyline on WSL](packages/flyline.md#install-on-wsl)
-for supported builds, offline archives and the Readline fallback. In Vim run `:PlugInstall`.
+Install [Linux applications](#linux-applications) inside WSL. Bash 5.3 is
+only needed for [Flyline](packages/flyline.md#install-on-wsl). OpenCode,
+Nu and Windows interop are optional.
 
 To reuse Windows SSH settings and host names, see [Windows integration](wsl.md).
 This is a separate, optional step outside Stow.
@@ -196,8 +197,8 @@ Check [Navi with skim](packages/navi.md) with `cheats --print --query docker`.
 
 ## macOS
 
-With Homebrew, install the tools and make OpenCode available on PATH using
-its supported installer:
+The shared Bash bootstrap deploys the existing Zsh profile. OpenCode is
+optional. Example tools with Homebrew:
 
 ```sh
 brew install git stow python bash zsh fzf fd ripgrep bat tmux vim yazi \
@@ -205,8 +206,7 @@ brew install git stow python bash zsh fzf fd ripgrep bat tmux vim yazi \
 brew install --cask wezterm visual-studio-code
 ```
 
-Use the checkout instructions under [Linux](#linux) and
-[prepare the renderer](#prepare-the-renderer). Clone only missing dependencies:
+Use the script from [Linux](#linux). Clone only missing dependencies:
 
 ```sh
 git clone https://github.com/ohmyzsh/ohmyzsh.git "$HOME/.oh-my-zsh"
@@ -215,9 +215,8 @@ git clone https://github.com/zsh-users/zsh-autosuggestions \
 git clone https://github.com/zsh-users/zsh-syntax-highlighting \
   "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
 git clone https://github.com/tmux-plugins/tpm "$HOME/.tmux/plugins/tpm"
-./scripts/dotfiles.sh check-tools --profile mac
-./scripts/dotfiles.sh install --profile mac --dry-run
-./scripts/dotfiles.sh install --profile mac --apply
+bash bootstrap.sh --profile mac
+bash bootstrap.sh --profile mac --apply
 exec zsh -l
 ```
 
@@ -229,10 +228,11 @@ plugins. Install SF Mono and Symbols Nerd Font if desired. Start WezTerm after s
 For exact bat preview colors, [build the theme cache](packages.md#file-previews-and-listings)
 in a fresh configured shell after installation or a palette change.
 
-Keep the owning checkout in place. Review `dot status` in a configured Bash
-session before updating the checkout. Reload the application for changes to
-linked files. For new links, changes to Yazi or Atuin inputs, or a new palette,
-repeat the original `install` preview and `--apply` for that HOME.
+From local Bash, Zsh or PowerShell, review `dot status` and run `dot update`.
+This pulls with `--ff-only`, prepares the renderer, checks conflicts and
+redeploys the active profile. It does not update applications or share SSH.
+If deployment fails after the pull, the checkout stays updated. Resolve the
+conflict and rerun the local bootstrap. `dot pull` alone only runs Git.
 Before removing packages or changing profiles, see [uninstall](#uninstall-and-profile-changes).
 
 ## Deployment model
@@ -258,9 +258,8 @@ scripts/
     ├── windows/
     │   ├── cli.ps1             # command routing and validation
     │   ├── bootstrap.ps1       # checkout, host and plugin setup helpers
-    │   ├── tools.ps1           # Scoop/MSYS2 tool setup
-    │   ├── deploy.ps1          # native paths and MSYS2 bridge
-    │   └── check-tools.ps1
+    │   ├── tools.ps1           # MSYS2 and renderer helpers
+    │   └── deploy.ps1          # native paths and MSYS2 bridge
     └── test.py                 # portable test runner
 ```
 

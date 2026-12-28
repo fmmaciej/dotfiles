@@ -14,7 +14,7 @@ spec.loader.exec_module(deploy)
 
 class LayoutTests(unittest.TestCase):
     def test_profiles_have_valid_packages_and_platform_bases(self):
-        for profile in ('mac', 'wsl', 'windows'):
+        for profile in ('linux', 'mac', 'wsl', 'windows'):
             packages = deploy.profile_packages(profile)
             self.assertIn('vim', packages)
             self.assertIn('opencode', packages)

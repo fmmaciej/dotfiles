@@ -38,8 +38,9 @@ exit
   into `vendor/autoload`. The `nushell` profile package selects this operation.
 - Native Nu autoload loads this integration on launch. No edits to an existing
   `config.nu` or `env.nu`, shell replacement, history import or account login occur.
-- `dot update`, run from PowerShell, updates Nu and Atuin and refreshes this
-  generated file. Other autoload files are preserved. Configuration uninstall
-  removes only the owned autoload link, leaving generated output and history.
+- Install Nu and Atuin separately. `dot update` refreshes the generated file
+  when both commands work. Otherwise deployment skips this integration and
+  leaves previous links alone. Uninstall while Nu is available so the installer
+  can locate and remove the owned link.
 
 [Nushell configuration and autoload](https://www.nushell.sh/book/configuration.html)

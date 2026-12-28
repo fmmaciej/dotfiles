@@ -20,7 +20,7 @@ $script:KeyHandlers = @{}
 
 function Get-Command {
     param([string] $Name, [object] $ErrorAction)
-    if ($Name -eq 'sk' -or ($Name -eq 'atuin' -and $script:AtuinAvailable)) {
+    if ($Name -eq 'sk' -or ($Name -eq 'nu' -and $script:NuAvailable) -or ($Name -eq 'atuin' -and $script:AtuinAvailable)) {
         [pscustomobject]@{ Name = $Name }
     }
 }
@@ -92,8 +92,11 @@ try {
     function Invoke-Msys {
         param([string] $MsysRoot, [string] $Command, [string[]] $Arguments)
         $script:DeployArguments = $Arguments
-        $script:CapturedInit = if ($Arguments[5]) { Get-Content -LiteralPath $Arguments[5] -Raw } else { '' }
+        $script:CapturedInit = if ($Arguments[5] -ne '-') { Get-Content -LiteralPath $Arguments[5] -Raw } else { '' }
     }
+    Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
+    Assert-True ($script:DeployArguments[4] -eq '-' -and $script:NuCalls.Count -eq 0) 'Missing Nu must skip only its integration'
+    $script:NuAvailable = $true
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
     Assert-True ($script:CapturedInit -match 'synthetic Nu integration' -and $script:CapturedInit -match 'ATUIN_CONFIG_DIR') 'Generate integration with an explicit config-dir fallback'
     Assert-True ($script:DeployArguments[-1] -eq '--dry-run') 'Preview must be the default'
@@ -104,22 +107,20 @@ try {
     Assert-True ((Get-Content -LiteralPath $Config -Raw).Trim() -eq '# synthetic existing user configuration') 'Do not replace Nu config.nu'
 
     $script:NuExit = 1
-    $Rejected = $false
-    try { Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install } catch { $Rejected = $_.Exception.Message -like 'Could not determine*' }
-    Assert-True $Rejected 'Nu path query failures must stop setup'
+    Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
+    Assert-True ($script:DeployArguments[4] -eq '-') 'Failed Nu query must skip autoload'
     $script:NuExit = 0
     $script:AtuinExit = 1
-    $Rejected = $false
-    try { Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install } catch { $Rejected = $_.Exception.Message -like 'Could not generate*' }
-    Assert-True $Rejected 'Failed generation must stop before deployment'
+    Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action install
+    Assert-True ($script:DeployArguments[4] -eq '-') 'Failed Atuin init must skip autoload'
     $script:AtuinExit = 0
 
     $CallCount = $script:AtuinCalls.Count
     Invoke-DotfilesDeployment -Repository $Repository -MsysRoot 'synthetic' -Action uninstall -Apply
-    Assert-True ($script:AtuinCalls.Count -eq $CallCount -and -not $script:DeployArguments[5]) 'Uninstall must not regenerate integration or call Atuin'
+    Assert-True ($script:AtuinCalls.Count -eq $CallCount -and $script:DeployArguments[5] -eq '-') 'Uninstall must not regenerate integration or call Atuin'
 
     $Bootstrap = Get-Content -LiteralPath (Join-Path $Repository 'bootstrap.ps1') -Raw
-    Assert-True ($Bootstrap -match 'Install-DotfilesLinks' -and $Bootstrap -notmatch 'Install-AtuinNushellIntegration') 'Bootstrap must use shared deployment, not a second integration writer'
+    Assert-True ($Bootstrap -match 'Invoke-DotfilesDeployment' -and $Bootstrap -notmatch 'Install-AtuinNushellIntegration') 'Bootstrap must use shared deployment, not a second integration writer'
     Write-Output 'PASS: Atuin/skim bindings, fallback, config override, Nu query/generation, preview/apply/uninstall and failure handling'
 } finally {
     Set-Variable -Name HOME -Value $SavedHome -Force

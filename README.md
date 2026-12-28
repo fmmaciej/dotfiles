@@ -30,20 +30,28 @@ On later visits only the last command is needed. `exit` returns to the
 original shell. The session reads settings from the checkout without
 replacing your usual startup files.
 
-## Quick start: Linux
+## Quick start: Linux, WSL and macOS
 
 For your own HOME, [install the prerequisites](docs/installation.md#linux).
 Skip the download if you are already in a `dotfiles-next` checkout.
 
 ```sh
-curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux.sh
-bash bootstrap-linux.sh          # preview
-bash bootstrap-linux.sh --apply  # prepare the checkout and link settings
+curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.sh
+bash bootstrap.sh          # preview the detected profile
+bash bootstrap.sh --apply  # prepare the checkout and link settings
 ```
 
-The [local bootstrap](bootstrap-linux.sh) prepares the Python renderer and
-checks for conflicts before linking. [Install missing applications](docs/installation.md#linux-applications)
-yourself. In a fresh Bash, run `dot check-tools` and `dot guide` from any directory.
+## Quick start: native Windows
+
+From a checkout in PowerShell 7 with the [Windows prerequisites](docs/packages/bootstrap.md):
+
+```powershell
+.\bootstrap.ps1
+.\bootstrap.ps1 -Apply
+```
+
+Both local bootstraps prepare the renderer and check conflicts before linking.
+Install applications yourself. Restart the shell and run `dot check-tools` or `dot guide`.
 
 ## Everyday commands
 
@@ -52,6 +60,8 @@ yourself. In a fresh Bash, run `dot check-tools` and `dot guide` from any direct
 | `y`, `z`, `zi` | Browse files and jump to a directory |
 | `navi --print --query docker` | Pick a command without executing it |
 | `dot status` | Check the dotfiles checkout used by this shell |
+| `dot update` | Pull and redeploy local settings, not applications |
+| `dot wsl` | Preview Windows SSH sharing inside WSL |
 | `rc` | Reload shell definitions |
 | `remote-ssh update check` | Check the remote installation for updates |
 

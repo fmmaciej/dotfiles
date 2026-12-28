@@ -42,9 +42,8 @@ Yazi selection, and `v` starts Vim.
   Arrow accepts an inline suggestion at the end of the input line.
 - `Ctrl+R` opens [Atuin](atuin.md); `Ctrl+T` remains assigned to skim. Predictions
   also work without either history/file picker.
-- Bootstrap and `dot update` install/update CompletionPredictor with PSResourceGet
-  from PSGallery. PowerShell 7 supplies PSReadLine. No Node.js or AI provider is
-  involved, and profile startup never installs modules or accesses the Gallery.
+- Optional: `Install-PSResource CompletionPredictor -Scope CurrentUser`.
+  PowerShell 7 supplies PSReadLine. Without the plugin, history predictions remain available.
 - Start a new PowerShell after installation/update to load the new module.
 
 [PowerShell predictive IntelliSense](https://learn.microsoft.com/en-us/powershell/scripting/learn/shell/using-predictors)
@@ -67,7 +66,8 @@ the WezTerm/psmux default; no profile automatically starts Nu.
 ## Dotfiles
 
 - `dot <git arguments>` runs Git in the checkout that owns the linked profile.
-- `dot update` runs `git pull --ff-only`, then that checkout's `bootstrap.ps1`
+- `dot check-tools` and `dot guide` show diagnostics and setup tips.
+- `dot update` runs `git pull --ff-only`, then that checkout's `bootstrap.ps1 -Apply`
   in PowerShell 7 without loading profiles. It passes the checkout path explicitly,
   so a worktree outside `$HOME\.dotfiles` is also supported.
 - If Git fails, bootstrap does not run. Neither command changes the caller's
