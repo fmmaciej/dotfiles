@@ -43,7 +43,7 @@ bash bootstrap-linux.sh --apply  # prepare the checkout and link settings
 
 The [local bootstrap](bootstrap-linux.sh) prepares the Python renderer and
 checks for conflicts before linking. [Install missing applications](docs/installation.md#linux-applications)
-yourself. Run `bash bootstrap-linux.sh --guide` for setup tips after adding tools.
+yourself. In a fresh Bash, run `dot check-tools` and `dot guide` from any directory.
 
 ## Everyday commands
 

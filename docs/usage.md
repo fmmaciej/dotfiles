@@ -21,7 +21,23 @@ exit                                # return to the parent shell
 Locally `rc` sources `~/.bashrc`. Remotely `rc` and `rcrc` reload the runtime
 and shared Bash core without reading the account's `.bashrc`. Start a **new**
 session after changing selected packages, the editor, prompt or history backend.
-`dot` passes arguments to Git; it does not install or update packages.
+
+## Manage local dotfiles
+
+```bash
+dot status
+dot pull --ff-only
+dot check-tools
+dot guide                    # Linux setup tips
+dot install-flyline          # preview only
+dot install-flyline --apply  # optional Vim-style Bash editor
+```
+
+Run these from any directory. Local Bash routes `check-tools`, `guide` and
+`install-flyline` to the checkout's CLI. WSL supports `check-tools` and
+`install-flyline`; `guide` requires the Linux profile. Other arguments go
+to Git in that checkout. In a `linux-remote` session `dot` is Git-only.
+After pulling new shell definitions, run `rc` to load them.
 
 ## Navigation and files
 

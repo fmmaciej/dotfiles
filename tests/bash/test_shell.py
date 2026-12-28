@@ -151,9 +151,45 @@ EOS''')
 
     def test_dot_uses_the_home_checkout_from_another_directory(self):
         self.command("git", "printf '%s\\n' \"$@\"")
-        r = self.bash("dot status")
+        r = self.bash('dot status; dot pull --ff-only; dot log -- "two words"')
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.splitlines(), ["-C", str(REPO), "status"])
+        self.assertEqual(r.stdout.splitlines(), [
+            "-C", str(REPO), "status", "-C", str(REPO), "pull", "--ff-only",
+            "-C", str(REPO), "log", "--", "two words",
+        ])
+
+    def test_dot_routes_local_helpers_and_forwards_arguments_and_exit_status(self):
+        checkout = self.home / "test checkout"
+        cli = checkout / "scripts/dotfiles.sh"
+        cli.parent.mkdir(parents=True)
+        cli.write_text('printf "%s\\n" "$@"; exit 23\n')
+        script = 'DOTFILES_REPOSITORY="$HOME/test checkout"; '
+        r = self.bash(script + 'dot check-tools; dot guide; dot install-flyline --apply --archive "my release.tar.gz"')
+        self.assertEqual(r.returncode, 23, r.stderr)
+        self.assertEqual(r.stdout.splitlines(), [
+            "check-tools", "--profile", "linux", "guide", "--profile", "linux",
+            "install-flyline", "--profile", "linux", "--apply", "--archive", "my release.tar.gz",
+        ])
+        helper = checkout / "packages/bash/.local/bin/wsl-open"
+        helper.parent.mkdir(parents=True)
+        helper.touch()
+        (self.home / ".local/bin").mkdir(parents=True)
+        (self.home / ".local/bin/wsl-open").symlink_to(helper)
+        r = self.bash(script + 'dot check-tools; dot install-flyline')
+        self.assertEqual(r.stdout.splitlines(), [
+            "check-tools", "--profile", "wsl", "install-flyline", "--profile", "wsl",
+        ])
+
+    def test_remote_dot_keeps_git_aliases(self):
+        self.command("git", "printf '%s\\n' \"$@\"")
+        r = self.bash('''
+REMOTE_SSH_DOTFILES_DIR="$DOTFILES_REPOSITORY"
+remote_ssh_dotfiles_has_package() { return 1; }
+source ~/.bashrc --linux-remote
+dot guide
+''')
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines(), ["-C", str(REPO), "guide"])
 
     def test_yazi_changes_directory_and_removes_cwd_file(self):
         destination = self.home / "selected directory"

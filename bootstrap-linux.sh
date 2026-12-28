@@ -116,7 +116,7 @@ next_steps() {
     printf '  Bat theme:      bat cache --build (then restart Bash)\n'
   fi
   if (( offer_flyline )); then
-    printf '  Flyline (Vim):  %q install-flyline --profile linux --apply\n' "$cli"
+    printf '  Flyline (Vim):  dot install-flyline --apply\n'
   fi
   if [[ $mode == --guide ]]; then
     if available yazi; then printf '  Yazi:           y (follow directory on exit)\n'; fi
@@ -127,7 +127,7 @@ next_steps() {
     if available navi && available sk; then printf '  Navi:           navi --print\n'; fi
     printf '  Flyline:        fmmaciej/flyline (optional; Readline fallback)\n'
   else
-    printf '  Guide:          %q guide --profile linux\n' "$cli"
+    printf '  Guide:          dot guide\n'
   fi
   printf '\nDocumentation: docs/installation.md, docs/usage.md, docs/packages.md\n'
 }
@@ -151,7 +151,6 @@ here=$(cd -P -- "$here" && pwd)
 repo="$HOME/.dotfiles"
 if [[ -e $here/.git && -f $here/profiles/linux && -f $here/scripts/dotfiles.sh ]]; then repo=$here; fi
 cli="$repo/scripts/dotfiles.sh"
-if [[ $repo == "$PWD" ]]; then cli=./scripts/dotfiles.sh; fi
 printf 'Dotfiles - Linux\nProfile: linux\nRepository: %s\n' "$repo"
 if [[ $mode == --guide ]]; then
   printf '\nCompatibility:\n'

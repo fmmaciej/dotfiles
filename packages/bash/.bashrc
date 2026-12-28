@@ -4,11 +4,28 @@
 # must not infer the mode from exported variables.
 if [[ ${1:-} == --linux-remote ]]; then
   DOTFILES_REPOSITORY="$REMOTE_SSH_DOTFILES_DIR"
+  dot() {
+    command git -C "$DOTFILES_REPOSITORY" "$@"
+  }
 else
   [[ $- == *i* ]] || return 0
   _dotfiles_bash_source="$(readlink -f -- "${BASH_SOURCE[0]}")" || return 1
   DOTFILES_REPOSITORY="$(cd -- "$(dirname -- "$_dotfiles_bash_source")/../.." && pwd)" || return 1
   unset _dotfiles_bash_source
+  dot() {
+    case ${1:-} in
+      check-tools|guide|install-flyline)
+        local action=$1 profile=linux
+        shift
+        # Only the WSL profile links this helper from the shared Bash package.
+        if [[ $HOME/.local/bin/wsl-open -ef $DOTFILES_REPOSITORY/packages/bash/.local/bin/wsl-open ]]; then
+          profile=wsl
+        fi
+        command bash "$DOTFILES_REPOSITORY/scripts/dotfiles.sh" "$action" --profile "$profile" "$@"
+        ;;
+      *) command git -C "$DOTFILES_REPOSITORY" "$@" ;;
+    esac
+  }
   export EDITOR="${EDITOR:-vim}"
   export VISUAL="${VISUAL:-$EDITOR}"
   export PAGER="${PAGER:-less}"
@@ -25,9 +42,6 @@ else
 fi
 
 alias v='vim'
-dot() {
-  command git -C "$DOTFILES_REPOSITORY" "$@"
-}
 
 # Yazi reports its last directory through a temporary file, never a command.
 y() {

@@ -68,8 +68,8 @@ bash bootstrap-linux.sh --check-tools
 Only missing `Required` tools block setup. The full profile is linked even
 when applications are missing or incompatible. `check-tools` checks `PATH`,
 runs `atuin --version` and checks Flyline's platform and library, not activation.
-After installing tools, run `guide` (or `bash bootstrap-linux.sh --guide`)
-for updated tips and start a fresh Bash. No need to redeploy.
+After installing tools, start a fresh Bash. Run `dot check-tools` and `dot guide`
+from any directory for updated diagnostics and tips. No need to redeploy.
 
 Install the tools you use from your distribution or upstream releases:
 

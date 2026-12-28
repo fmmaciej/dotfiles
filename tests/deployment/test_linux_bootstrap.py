@@ -89,6 +89,7 @@ class LinuxBootstrapTests(unittest.TestCase):
             output = self.bootstrap('--apply')
             self.assertIn(f'New Stow links: {count}', output)
             self.assertIn('Next steps:', output)
+            self.assertIn('dot guide', output)
             self.assertNotIn('LINK', output)
             self.assertEqual(history.read_text(), 'echo test\n')
             self.assertTrue(rc.is_symlink())

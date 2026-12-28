@@ -41,12 +41,13 @@ For Flyline, also check the Bash and glibc requirements above and install
 diffutils and grep. Run the same checksum-verifying helper used by WSL:
 
 ```bash
-./scripts/dotfiles.sh install-flyline --profile linux --apply
+dot install-flyline --apply
 bash -i
 ```
 
 In the new shell [try the Navi picker](navi.md) and
-[check the editor](#start-and-verify). Omit `--apply` for a preview.
+[check the editor](#start-and-verify). Omit `--apply` for a preview. Before
+loading the new Bash config, use `./scripts/dotfiles.sh install-flyline --profile linux --apply` from the checkout.
 Both Linux and WSL support `--archive` as shown below.
 
 ## Install on WSL
