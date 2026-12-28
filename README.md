@@ -1,76 +1,95 @@
 # Dotfiles
 
-One set of application settings on `dotfiles-next`, used two ways:
-open a temporary Bash session on a server, or link the settings into your
-own HOME with GNU Stow.
+Use `linux` for a permanent setup in your own HOME, even over SSH.
+Use `linux-remote` for a portable Bash session that leaves your usual
+startup files in place.
 
-## Supported platforms
+## Choose a profile
 
-| Where you work | Profile | What to use |
+| Profile | Shell | Setup requirements |
 |---|---|---|
-| Linux over SSH | `linux-remote` | [Portable session](docs/linux-remote.md), no Stow, Python or sudo required |
-| Your own Linux machine | `linux` | [Bash and Stow](docs/installation.md#linux), optional WezTerm |
-| Native Windows | `windows` | [PowerShell and psmux](docs/installation.md#native-windows) |
-| WSL | `wsl` | [Bash CLI in the Linux HOME](docs/installation.md#wsl), optional [Windows integration](docs/wsl.md) |
-| macOS | `mac` | [Zsh, fzf and tmux with TPM](docs/installation.md#macos) |
+| [linux](docs/installation.md#linux) | Bash | Bash, Git, GNU Stow, Python 3.11+ with `venv` and `ensurepip` |
+| [wsl](docs/installation.md#wsl) | Bash | Same as Linux, inside WSL with its own Linux HOME |
+| [mac](docs/installation.md#macos) | Zsh | Same as Linux for setup; Bash runs the bootstrap |
+| [windows](docs/packages/bootstrap.md) | PowerShell 7 | Windows x64, Git, `pwsh`, `powershell.exe`, MSYS2 with GNU Stow and Python 3.11+ |
+| [linux-remote](docs/linux-remote.md#first-install) | Bash | Bash, Git with sparse checkout, curl, tar, gzip, xz, `sha256sum` or `shasum`, standard Unix tools |
 
-## Quick start: Linux remote
+## Configure your own HOME
 
-After logging in, use the [current bootstrap](docs/linux-remote.md#first-install)
-on the server. It prepares both dotfiles and [remote-ssh](https://github.com/fmmaciej/remote-ssh).
-For an older installation, [migrate before the first update](docs/linux-remote.md#upgrading-an-older-installation).
+Start in an empty directory. If you're already in a `dotfiles-next`
+checkout, skip the download. The first run previews setup. Applying it
+prepares the checkout and Python renderer, checks for conflicts and links
+settings with GNU Stow. Your HOME must support symlinks.
 
-```sh
-bash ./bootstrap-linux-remote.sh          # preview
-bash ./bootstrap-linux-remote.sh --apply  # install after review
-"$HOME/.local/bin/remote-ssh" shell
-```
+**Install applications yourself.** Only missing tools in `Required` block
+setup. OpenCode and Nushell are optional.
 
-On later visits only the last command is needed. `exit` returns to the
-original shell. The session reads settings from the checkout without
-replacing your usual startup files.
-
-## Quick start: Linux, WSL and macOS
-
-For your own HOME, [install the prerequisites](docs/installation.md#linux).
-Skip the download if you are already in a `dotfiles-next` checkout.
+### Linux, WSL and macOS
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.sh
-bash bootstrap.sh          # preview the detected profile
-bash bootstrap.sh --apply  # prepare the checkout and link settings
+bash bootstrap.sh
+bash bootstrap.sh --apply
 ```
 
-## Quick start: native Windows
+`bash bootstrap.sh --print-profile` shows the detected profile. Existing
+dotfiles links take precedence over OS detection. To choose explicitly, add
+`--profile linux`, `--profile wsl` or `--profile mac` to both commands.
+Apply refuses to switch an [installed profile](docs/installation.md#uninstall-and-profile-changes).
 
-From a checkout in PowerShell 7 with the [Windows prerequisites](docs/packages/bootstrap.md):
+### Native Windows
+
+Use non-admin PowerShell 7 with native symlinks enabled. The report
+suggests [Scoop commands](docs/packages/bootstrap.md) but never runs them.
 
 ```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap.ps1 -OutFile bootstrap.ps1
 .\bootstrap.ps1
 .\bootstrap.ps1 -Apply
 ```
 
-Both local bootstraps prepare the renderer and check conflicts before linking.
-Install applications yourself. Restart the shell and run `dot check-tools` or `dot guide`.
+## Start a portable Linux session
 
-## Everyday commands
+Run these commands on the server. The bootstrap prepares a separate checkout and
+installs CLI tools with [remote-ssh](https://github.com/fmmaciej/remote-ssh).
+No sudo, Stow or Python is required. For an older installation,
+[migrate before updating](docs/linux-remote.md#upgrading-an-older-installation).
 
-| In Bash | Action |
-|---|---|
-| `y`, `z`, `zi` | Browse files and jump to a directory |
-| `navi --print --query docker` | Pick a command without executing it |
-| `dot status` | Check the dotfiles checkout used by this shell |
-| `dot update` | Pull and redeploy local settings, not applications |
-| `dot wsl` | Preview Windows SSH sharing inside WSL |
-| `rc` | Reload shell definitions |
-| `remote-ssh update check` | Check the remote installation for updates |
+```sh
+curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux-remote.sh
+bash bootstrap-linux-remote.sh
+bash bootstrap-linux-remote.sh --apply
+"$HOME/.local/bin/remote-ssh" shell
+```
+
+On later visits run only the last command. `exit` returns to your usual shell.
+
+## Manage dotfiles
+
+After setup, restart your shell. Run `dot` from any directory.
+**Local** means `linux`, `wsl`, `mac` or `windows`. In `linux-remote`,
+`dot` only forwards Git commands; use `remote-ssh` for updates.
+
+| Command | Profiles | Action |
+|---|---|---|
+| `dot status` | All | Inspect the checkout used by this shell |
+| `dot pull --ff-only` | Local | Pull Git changes only |
+| `dot update` | Local | Fast-forward and redeploy settings without updating applications |
+| `dot check-tools` | Local | Report missing tools and optional applications |
+| `dot guide` | Local | Show setup tips |
+| `dot install-flyline` | Linux, WSL | Preview the optional [Vim-style Bash editor](docs/packages/flyline.md); add `--apply` to install |
+| `dot wsl` | WSL | Preview [Windows SSH sharing](docs/wsl.md); add `--apply` to create links |
+| `dot wsl --config-only --apply` | WSL | Share SSH configuration and known hosts, keeping keys separate |
+| `dot wsl --check-host NAME` | WSL | Compare Windows and WSL name resolution without changing SSH |
+| `remote-ssh update check` | Linux remote | Check for portable session updates |
 
 ## Repository structure
 
-- [`profiles/`](profiles/) selects packages for each environment.
-- [`packages/`](packages/) contains the files to edit. A profile variant holds only differences.
+- [`bootstrap.sh`](bootstrap.sh), [`bootstrap.ps1`](bootstrap.ps1) and
+  [`bootstrap-linux-remote.sh`](bootstrap-linux-remote.sh) are the setup entry points.
+- [`profiles/`](profiles/) lists packages for each environment.
+- [`packages/`](packages/) contains shared settings and profile-specific differences.
 - [`scripts/`](scripts/) deploys local profiles. `.generated/` holds local outputs.
-- [`bootstrap-linux-remote.sh`](bootstrap-linux-remote.sh) prepares the two remote checkouts.
 
 ## Documentation
 
