@@ -162,7 +162,11 @@ if (( _dotfiles_first_load )); then
   # Atuin >= 18.18 includes bash-preexec. Keep Bash history if hooks are absent.
   # Keep vi command-mode Ctrl-R for redo and ordinary Up/k history navigation.
   if command -v atuin >/dev/null 2>&1; then
-    if _dotfiles_init="$(command atuin init bash --disable-up-arrow --disable-ctrl-r --disable-ai)" &&
+    if ! _dotfiles_atuin_version=$(command atuin --version 2>/dev/null) ||
+       [[ ! $_dotfiles_atuin_version =~ ^atuin[[:space:]]+([0-9]+)\.([0-9]+)\.([0-9]+) ]] ||
+       (( BASH_REMATCH[1] < 18 || (BASH_REMATCH[1] == 18 && BASH_REMATCH[2] < 18) )); then
+      printf 'dotfiles: Atuin >= 18.18 required; keeping Bash history.\n' >&2
+    elif _dotfiles_init="$(command atuin init bash --disable-up-arrow --disable-ctrl-r --disable-ai)" &&
       [[ -n "$_dotfiles_init" ]] && eval "$_dotfiles_init" &&
       [[ ${__atuin_initialized:-} == true && -n ${bash_preexec_imported:-} ]] &&
       declare -F atuin-bind >/dev/null; then
@@ -175,6 +179,7 @@ if (( _dotfiles_first_load )); then
     else
       printf 'dotfiles: Atuin initialization failed or preexec hooks are unavailable; keeping Bash history.\n' >&2
     fi
+    unset _dotfiles_atuin_version
   fi
 
   source "$DOTFILES_REPOSITORY/packages/bash/.config/bash/zoxide.bash" || return 1

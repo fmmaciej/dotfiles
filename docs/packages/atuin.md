@@ -14,8 +14,16 @@ links are left alone. If the link cannot be created, history still works.
 ## Linux and Linux over SSH
 
 Local Linux and WSL use the same Bash integration. Install Atuin 18.18+
-with bundled bash-preexec. When the hooks are missing, Bash keeps its own
-history and prints a warning. Check the backend after starting a fresh shell.
+with bundled bash-preexec. Bash skips initialization for older or unreadable
+versions and keeps its own history if hooks are missing. Check the backend
+after starting a fresh shell.
+
+```bash
+atuin import bash  # optional, once, to copy existing ~/.bash_history
+```
+
+History stays local by default. Deployment neither imports history nor
+enables synchronization.
 
 Use `Ctrl+R` in Insert mode to search, then review the selected command
 at the prompt. In Flyline Normal mode `Ctrl+R` means redo. `ATUIN_NOBIND`

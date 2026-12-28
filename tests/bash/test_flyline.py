@@ -273,7 +273,7 @@ declare -p FLYLINE_LOAD_DIR FLYLINE_VERSION > "$HOME/markers" 2>/dev/null || :
         self.assertIn("/" + "a" * 64 + "/libflyline.so", log)
 
     def test_atuin_history_owns_storage_and_insert_search_only(self):
-        self.command("atuin", "printf '%s\\n' '__atuin_initialized=true' 'bash_preexec_imported=defined' 'atuin-bind() { :; }' '__atuin_history() { :; }'")
+        self.atuin("printf '%s\\n' '__atuin_initialized=true' 'bash_preexec_imported=defined' 'atuin-bind() { :; }' '__atuin_history() { :; }'")
         state, log = self.simulate()
         self.assertEqual(state, "flyline atuin active")
         self.assertIn("vimInsertMode=runBashCommand(_dotfiles_flyline_history_vi)", log)
@@ -288,7 +288,7 @@ declare -p FLYLINE_LOAD_DIR FLYLINE_VERSION > "$HOME/markers" 2>/dev/null || :
         self.assertNotIn("unload", log)
 
     def test_atuin_nobind_preserves_the_users_search_bindings(self):
-        self.command("atuin", "printf '%s\\n' '__atuin_initialized=true' 'bash_preexec_imported=defined' 'atuin-bind() { :; }' '__atuin_history() { :; }'")
+        self.atuin("printf '%s\\n' '__atuin_initialized=true' 'bash_preexec_imported=defined' 'atuin-bind() { :; }' '__atuin_history() { :; }'")
         state, log = self.simulate({"ATUIN_NOBIND": "1"})
         self.assertEqual(state, "flyline atuin active")
         self.assertNotIn("bind Ctrl+r", log)

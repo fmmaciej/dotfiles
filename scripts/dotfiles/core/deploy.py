@@ -321,10 +321,13 @@ def relative_link_source(path):
     return False
 
 
-def check_destination(destination, expected, install):
+def check_destination(destination, expected, install, conflicts=None):
     # Reject directory links too: never traverse an old folded Stow installation.
     for ancestor in reversed(destination.parents):
         if ancestor.is_symlink() or (ancestor.exists() and not ancestor.is_dir()):
+            if conflicts is not None:
+                conflicts.add(ancestor)
+                return 'foreign'
             message = f'{ancestor} is not a real directory; cannot deploy {destination}. Expected source: {expected}'
             if install:
                 raise ValueError(f'Conflict: {message}')
@@ -340,6 +343,9 @@ def check_destination(destination, expected, install):
         description = 'directory' if destination.is_dir() else 'regular file'
     else:
         return 'absent'
+    if conflicts is not None:
+        conflicts.add(destination)
+        return 'foreign'
     message = f'{destination}: found {description}; expected symlink -> {expected}'
     if install:
         raise ValueError(f'Conflict: {message}. Resolve manually and rerun; nothing is adopted or removed.')
@@ -347,11 +353,13 @@ def check_destination(destination, expected, install):
     return 'foreign'
 
 
-def stow(group, action, simulate):
+def stow(group, action, simulate, *, quiet=False):
     directory, package, target = group.directory, group.package, group.target
     require_single_line(str(directory))
     require_single_line(str(target))
-    options = ['stow', '--no-folding', '--verbose=1', '--dir=' + str(directory), '--target=' + str(target)]
+    options = ['stow', '--no-folding', '--dir=' + str(directory), '--target=' + str(target)]
+    if simulate or not quiet:
+        options.append('--verbose=1')
     if directory == PACKAGES and package == 'powershell':
         options += ['--ignore=^Documents$']
     if directory == PACKAGES and package == 'tmux':
@@ -610,6 +618,10 @@ def validate_stow(groups, outputs, states, action):
 def deploy(args, packages):
     home = absolute(os.environ['HOME'], 'HOME')
     install = args.command == 'install'
+    summary = install and args.summary
+    if summary and args.profile != 'linux':
+        raise ValueError('--summary requires the linux profile.')
+    conflicts = set() if summary else None
     if args.profile == 'windows' and install:
         for name in ('.psmux.conf', '.psmuxrc'):
             if os.path.lexists(home / name):
@@ -619,29 +631,42 @@ def deploy(args, packages):
         for base, relative in RUNTIME_FRAGMENTS.items():
             path = home / relative
             if base in packages and path not in links and os.path.lexists(path):
+                if conflicts is not None:
+                    conflicts.add(path)
+                    continue
                 raise ValueError(f'Conflict: {path} is an automatic runtime fragment not selected by profile {args.profile}. Resolve manually and rerun.')
     for path in outputs:
         safe_generated(path)
-    states = {dest: check_destination(dest, source, install) for dest, source in links.items()}
+    states = {dest: check_destination(dest, source, install, conflicts) for dest, source in links.items()}
+    if conflicts:
+        print('\nConflicts:', file=sys.stderr)
+        for path in sorted(conflicts):
+            display = f'~/{path.relative_to(home)}' if path.is_relative_to(home) else path
+            print(f'  [CONFLICT] {display}', file=sys.stderr)
+        raise ValueError('Review existing files and retry. No configuration overwritten.')
     action = args.command + '-' + args.profile
     active_groups = validate_stow(groups, outputs, states, action)
-    for dest, source in links.items():
-        if install and states[dest] == 'absent':
-            print(f'LINK {dest} -> {source}')
-        elif not install and states[dest] == 'owned':
-            print(f'UNLINK {dest} -> {source}')
-    for path, content in outputs.items():
-        if not path.exists() or path.read_bytes() != content:
+    changed = {path: content for path, content in outputs.items()
+               if not path.exists() or path.read_bytes() != content}
+    if summary:
+        new_links = sum(state == 'absent' for state in states.values())
+    else:
+        for dest, source in links.items():
+            if install and states[dest] == 'absent':
+                print(f'LINK {dest} -> {source}')
+            elif not install and states[dest] == 'owned':
+                print(f'UNLINK {dest} -> {source}')
+        for path in changed:
             print(f'RENDER {path}')
     if not args.apply:
+        if summary:
+            print(f'  Would render: {len(changed)}, new links: {new_links}')
         print('Preview only. Use --apply to make changes.')
         return
     # All profile, input, destination and GNU Stow checks succeeded. Only now
     # publish changed content and create/apply active destinations.
-    for path, content in outputs.items():
+    for path, content in changed.items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists() and path.read_bytes() == content:
-            continue
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(content)
@@ -652,20 +677,25 @@ def deploy(args, packages):
             temporary.unlink(missing_ok=True)
     for group in active_groups:
         group.target.mkdir(parents=True, exist_ok=True)
-        stow(group, action, False)
+        stow(group, action, False, quiet=summary)
+    if summary:
+        print('  [OK]      Configuration' + (' already up to date' if not changed and not active_groups else ''))
+        print(f'  [OK]      New Stow links: {new_links}')
 
 
 def main():
     if sys.version_info < (3, 11):
         raise ValueError('Python 3.11+ is required.')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'install-flyline', 'integrate-wsl'])
+    parser.add_argument('command', choices=['install', 'uninstall', 'check-tools', 'guide', 'install-flyline', 'integrate-wsl'])
     profiles = ('windows',) if os.environ.get('DOTFILES_WINDOWS_ADAPTER') == 'msys2' else ('linux', 'wsl', 'mac')
     parser.add_argument('--profile', required=True, choices=profiles)
-    if sys.argv[1:2] != ['check-tools']:
+    if sys.argv[1:2] not in (['check-tools'], ['guide']):
         mode = parser.add_mutually_exclusive_group()
         mode.add_argument('--dry-run', action='store_true')
         mode.add_argument('--apply', action='store_true')
+    if sys.argv[1:2] == ['install']:
+        parser.add_argument('--summary', action='store_true', help='Show a compact deployment report.')
     if sys.argv[1:2] == ['install-flyline']:
         parser.add_argument('--archive', type=Path)
     if sys.argv[1:2] == ['integrate-wsl']:
@@ -681,6 +711,10 @@ def main():
         integrate(absolute(os.environ.get('HOME', ''), 'HOME'), args.apply, args.config_only)
         return 0
     packages = profile_packages(args.profile)
+    if args.command == 'guide':
+        if args.profile != 'linux':
+            raise ValueError('guide is only supported for the linux profile.')
+        return subprocess.call(['bash', str(ROOT / 'bootstrap-linux.sh'), '--guide'])
     if args.command == 'check-tools':
         if args.profile == 'windows':
             programs = ['bash', 'perl', 'stow', 'cygpath', 'python3']
@@ -695,8 +729,8 @@ def main():
             missing |= not bool(found)
         return int(missing)
     if args.command == 'install-flyline':
-        if args.profile != 'wsl':
-            raise ValueError('install-flyline is only supported for the wsl profile.')
+        if args.profile not in ('linux', 'wsl'):
+            raise ValueError('install-flyline requires the linux or wsl profile.')
         if not args.apply:
             print('Would install the checksum-pinned Flyline release. Preview only; no download. Use --apply.')
             return 0

@@ -41,7 +41,7 @@ class LinuxBootstrapTests(unittest.TestCase):
         self.env['PATH'] = str(self.root)
         output = self.bootstrap('--apply', success=False)
         for program in ('git', 'stow', 'python3'):
-            self.assertIn(f'MISSING {program}', output)
+            self.assertRegex(output, rf'\[MISSING\] +{program}\b')
         self.assertEqual(list(self.home.iterdir()), [])
 
     @unittest.skipUnless(shutil.which('stow'), 'GNU Stow required')
@@ -62,20 +62,35 @@ class LinuxBootstrapTests(unittest.TestCase):
         package = self.origin / 'packages/bash'
         package.mkdir(parents=True)
         (package / '.bashrc').write_text('# managed\n')
+        (package / '.bash_profile').write_text('# profile\n')
         (package / '.inputrc').write_text('# second file\n')
         git('add', '.')
         git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', 'commit', '-qm', 'Fixture')
 
         rc = self.home / '.bashrc'
         rc.write_text('# original\n')
-        self.assertIn('.bashrc', self.bootstrap('--apply', success=False))
+        profile = self.home / '.bash_profile'
+        profile.write_text('# my profile\n')
+        history = self.home / '.bash_history'
+        history.write_text('echo test\n')
+        output = self.bootstrap('--apply', success=False)
+        for path in (rc, profile):
+            self.assertIn(f'[CONFLICT] ~/{path.name}', output)
+        self.assertNotIn('[CONFLICT] ~/.bash_history', output)
+        self.assertNotIn('Next steps:', output)
+        self.assertEqual(profile.read_text(), '# my profile\n')
         self.assertEqual(rc.read_text(), '# original\n')
         self.assertFalse((self.home / '.inputrc').is_symlink())
         self.assertTrue((self.repo / '.venv/pyvenv.cfg').is_file())
         rc.rename(self.home / 'saved')
+        profile.rename(self.home / 'saved-profile')
         self.origin.rename(self.root / 'offline')
-        for _ in range(2):
-            self.assertIn('Linux settings installed', self.bootstrap('--apply'))
+        for count in (3, 0):
+            output = self.bootstrap('--apply')
+            self.assertIn(f'New Stow links: {count}', output)
+            self.assertIn('Next steps:', output)
+            self.assertNotIn('LINK', output)
+            self.assertEqual(history.read_text(), 'echo test\n')
             self.assertTrue(rc.is_symlink())
             self.assertEqual(rc.resolve(), self.repo / 'packages/bash/.bashrc')
             self.assertEqual((self.home / 'saved').read_text(), '# original\n')

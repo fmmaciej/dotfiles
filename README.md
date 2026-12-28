@@ -43,7 +43,7 @@ bash bootstrap-linux.sh --apply  # prepare the checkout and link settings
 
 The [local bootstrap](bootstrap-linux.sh) prepares the Python renderer and
 checks for conflicts before linking. [Install missing applications](docs/installation.md#linux-applications)
-yourself. It does not need `remote-ssh`.
+yourself. Run `bash bootstrap-linux.sh --guide` for setup tips after adding tools.
 
 ## Everyday commands
 

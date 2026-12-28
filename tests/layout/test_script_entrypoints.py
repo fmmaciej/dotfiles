@@ -52,7 +52,7 @@ class ScriptEntrypointTests(unittest.TestCase):
                 else:
                     self.assertEqual(interpreter, 'python3')
 
-    def test_linux_check_tools_reports_path_without_running_apps(self):
+    def test_linux_reports_only_probe_atuin_version_and_offer_relevant_steps(self):
         with tempfile.TemporaryDirectory(prefix='dotfiles-check-') as temp:
             root = Path(temp)
             home, bin_dir = root / 'home', root / 'bin'
@@ -70,24 +70,38 @@ class ScriptEntrypointTests(unittest.TestCase):
                 path = bin_dir / name
                 path.write_text('#!/bin/sh\necho unexpected > "$HOME/app-ran"\nexit 99\n')
                 path.chmod(0o755)
+            (bin_dir / 'atuin').write_text(
+                '#!/bin/sh\nif [ "$*" = --version ]; then echo "atuin $VERSION (GO_GIT)"; exit; fi\n'
+                'echo unexpected > "$HOME/app-ran"\nexit 99\n')
             command = [str(ROOT / 'scripts/dotfiles.sh'), 'check-tools', '--profile', 'linux']
-            env = os.environ | {'HOME': str(home), 'PATH': str(bin_dir), 'DOTFILES_PYTHON': sys.executable}
+            env = {'HOME': str(home), 'PATH': str(bin_dir), 'DOTFILES_PYTHON': sys.executable, 'VERSION': '18.12.1'}
             result = subprocess.run(command, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('Missing CLI applications: 0', result.stdout)
-            self.assertIn('- wezterm', result.stdout)
-            for name in programs:
-                self.assertIn(f'  OK {name}\n', result.stdout)
+            self.assertTrue(result.stdout.isascii())
+            self.assertRegex(result.stdout, r'\[WARN\] +atuin +18.12.1, requires >= 18.18')
+            self.assertRegex(result.stdout, r'\[MISSING\] +wezterm')
+            for name in set(programs) - {'atuin'}:
+                self.assertRegex(result.stdout, rf'\[OK\] +{name}\n')
             (bin_dir / 'yazi').unlink()
             result = subprocess.run(command, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertIn('MISSING yazi', result.stdout)
-            self.assertIn('Missing CLI applications: 1', result.stdout)
+            self.assertRegex(result.stdout, r'\[MISSING\] +yazi')
             self.assertEqual(list(home.iterdir()), [])
+            guide = [command[0], 'guide', '--profile', 'linux']
+            (home / '.bash_history').write_text('echo test\n')
+            output = subprocess.check_output(guide, env=env, text=True)
+            self.assertIn('upgrade to >= 18.18', output)
+            self.assertNotIn('atuin import', output)
+            self.assertNotIn('install-flyline', output)
+            self.assertNotIn('Yazi:', output)
+            env['VERSION'] = '18.18.0'
+            output = subprocess.check_output(guide, env=env, text=True)
+            self.assertIn('atuin import bash', output)
+            self.assertFalse((home / 'app-ran').exists())
             stow.unlink()
             result = subprocess.run(command, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, 1, result.stderr)
-            self.assertIn('MISSING stow', result.stdout)
+            self.assertRegex(result.stdout, r'\[MISSING\] +stow')
 
     @unittest.skipUnless(shutil.which('pwsh'), 'PowerShell required')
     def test_windows_public_help_and_validation(self):

@@ -11,7 +11,7 @@ logged in to a server and only want the settings for one session, use
 curl -fsSLO https://raw.githubusercontent.com/fmmaciej/dotfiles/dotfiles-next/bootstrap-linux.sh
 bash bootstrap-linux.sh
 bash bootstrap-linux.sh --apply
-bash -i
+exec bash -l
 ```
 
 In an existing `dotfiles-next` checkout, skip `curl` and run the included
@@ -21,12 +21,15 @@ branches. A connection over SSH is fine: choose this profile when you want
 the settings linked into your own HOME.
 
 Preview checks prerequisites and lists missing programs without downloading
-anything. With a prepared checkout and renderer it also previews individual
-links. `--apply` prepares `.venv`, installs the renderer requirements there
-and runs the regular Linux installer. Stow checks all links before applying.
-If `~/.bashrc` conflicts, compare it with `packages/bash/.bashrc`, preserve
-what you need and move the original aside yourself. Rerun the preview and
-`--apply`. The checkout and `.venv` can be reused after a conflict.
+anything. With the checkout and renderer ready, it also reports conflicts
+and counts planned links. Use [manual preview](#preview-and-apply-linux)
+for individual paths. `--apply` prepares `.venv`, installs the renderer
+requirements there and checks all destinations before linking.
+
+Review each `[CONFLICT]` (often `~/.bashrc` or `~/.bash_profile`), save what
+you need and move conflicting files aside yourself. Rerun the preview and
+`--apply` to reuse the checkout and `.venv`. Stow does not manage
+`~/.bash_history`. [Importing it into Atuin](packages/atuin.md#linux-and-linux-over-ssh) is optional.
 
 ### Linux prerequisites
 
@@ -59,12 +62,14 @@ sudo xbps-install -S bash git stow python3 python3-pip
 bash bootstrap-linux.sh --check-tools
 # Or, from the checkout:
 ./scripts/dotfiles.sh check-tools --profile linux
+./scripts/dotfiles.sh guide --profile linux
 ```
 
-Missing setup prerequisites return a nonzero status. Missing CLI applications
-and optional extras do not block installation. The report checks executable
-names on `PATH` without launching the applications. Flyline is a library;
-presence does not guarantee activation.
+Only missing `Required` tools block setup. The full profile is linked even
+when applications are missing or incompatible. `check-tools` checks `PATH`,
+runs `atuin --version` and checks Flyline's platform and library, not activation.
+After installing tools, run `guide` (or `bash bootstrap-linux.sh --guide`)
+for updated tips and start a fresh Bash. No need to redeploy.
 
 Install the tools you use from your distribution or upstream releases:
 
@@ -77,6 +82,27 @@ Install the tools you use from your distribution or upstream releases:
 - [Navi and skim (`sk`)](packages/flyline.md#install-on-native-linux) for the
   picker. [Flyline](packages/flyline.md) and [WezTerm](packages/wezterm.md)
   are optional. Bash can use Readline and your existing terminal.
+
+### Fedora packages
+
+```sh
+dnf info starship yazi skim sd atuin
+```
+
+Prefer Fedora packages. If unavailable or too old, check the community
+COPR builds for your Fedora release and architecture:
+[Starship](https://copr.fedorainfracloud.org/coprs/seaweed/starship/),
+[Yazi](https://copr.fedorainfracloud.org/coprs/lihaohong/yazi/),
+[skim](https://copr.fedorainfracloud.org/coprs/sisyphus1813/skim/) and
+[Atuin](https://copr.fedorainfracloud.org/coprs/zliced13/YACR/).
+For example, to upgrade Atuin 18.12.1 with DNF5 and limit YACR to Atuin:
+
+```sh
+sudo dnf copr enable zliced13/YACR
+sudo dnf config-manager setopt 'copr:copr.fedorainfracloud.org:zliced13:YACR.includepkgs=atuin'
+sudo dnf upgrade --refresh atuin
+atuin --version
+```
 
 ### Manual Linux setup
 

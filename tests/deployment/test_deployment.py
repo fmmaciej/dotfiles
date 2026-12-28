@@ -497,6 +497,7 @@ class DeploymentTests(unittest.TestCase):
         self.run_command('install', 'mac', '--dry-run', '--apply', success=False)
         self.run_command('check-tools', 'mac', '--dry-run', success=False)
         self.run_command('install-flyline', 'mac', success=False)
+        self.run_command('install-flyline', 'linux')
         self.run_command('install-flyline', 'wsl')
         self.assertFalse((self.home / '.local').exists())
 

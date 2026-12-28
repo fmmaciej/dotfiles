@@ -37,6 +37,9 @@ class Fixture(unittest.TestCase):
         path.write_text("#!/bin/bash\n" + body + "\n")
         path.chmod(0o755)
 
+    def atuin(self, body, version="18.18.0"):
+        self.command("atuin", f'if [[ $1 == --version ]]; then echo "atuin {version} (GO_GIT)"; exit; fi\n' + body)
+
     def bash(self, code, interactive=True, extra=None):
         flags = ["--noprofile", "--norc"] + (["-i"] if interactive else [])
         return subprocess.run(
@@ -65,7 +68,7 @@ class ShellTests(Fixture):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_reload_does_not_duplicate_paths_or_tool_initializers(self):
-        self.command("atuin", '''
+        self.atuin('''
 printf 'atuin %s\n' "$*" >> "$INIT_LOG"
 cat <<'EOS'
 __atuin_initialized=true
@@ -88,14 +91,22 @@ EOS''')
         self.assertNotIn("import", "\n".join(log))
         self.assertNotIn("sync", "\n".join(log))
 
+    def test_old_atuin_is_not_initialized_and_preserves_history_on_reload(self):
+        self.atuin('echo "$*" > "$INIT_LOG"; exit 2', version="18.12.1")
+        r = self.bash('source "$HOME/.bashrc"; [[ $_DOTFILES_HISTORY_BACKEND == bash && $HISTFILE == "$HOME/history" ]]',
+                      extra={"HISTFILE": str(self.home / "history")})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.home / "init.log").exists())
+        self.assertEqual(r.stderr.count("Atuin >= 18.18"), 1)
+
     def test_failed_atuin_keeps_existing_bash_history(self):
-        self.command("atuin", "exit 12")
+        self.atuin("exit 12")
         r = self.bash('[[ "$_DOTFILES_HISTORY_BACKEND" == bash && "$HISTFILE" == "$HOME/history" ]]', extra={"HISTFILE": str(self.home / "history")})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Atuin initialization failed", r.stderr)
 
     def test_atuin_without_preexec_keeps_bash_history(self):
-        self.command("atuin", "printf '%s\\n' '__atuin_initialized=true' 'atuin-bind() { :; }'")
+        self.atuin("printf '%s\\n' '__atuin_initialized=true' 'atuin-bind() { :; }'")
         r = self.bash('[[ "$_DOTFILES_HISTORY_BACKEND" == bash && "$HISTFILE" == "$HOME/history" ]]', extra={"HISTFILE": str(self.home / "history")})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("preexec hooks are unavailable", r.stderr)

@@ -41,13 +41,13 @@ For Flyline, also check the Bash and glibc requirements above and install
 diffutils and grep. Run the same checksum-verifying helper used by WSL:
 
 ```bash
-bash scripts/dotfiles/unix/lib/install-flyline.sh
+./scripts/dotfiles.sh install-flyline --profile linux --apply
 bash -i
 ```
 
 In the new shell [try the Navi picker](navi.md) and
-[check the editor](#start-and-verify). The Linux helper installs only
-Flyline. `install-flyline --profile wsl` below is specific to WSL.
+[check the editor](#start-and-verify). Omit `--apply` for a preview.
+Both Linux and WSL support `--archive` as shown below.
 
 ## Install on WSL
 
